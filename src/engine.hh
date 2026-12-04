@@ -76,6 +76,14 @@ class Engine {
     // Ends a frame: swaps the buffers and applies software frame limiting.
     void end_frame();
 
+    // Returns the swap interval the driver currently reports for this
+    // window (1 = vsync on, 0 = uncapped), or -1 if it cannot be queried.
+    int32_t current_swap_interval() const;
+
+    // True if the most recent attempt to change the swap interval failed
+    // (some drivers do not support changing it at runtime).
+    bool frame_limit_set_failed() const { return frame_limit_set_failed_; }
+
   private:
     // (Re)applies the swap interval to match the GUI's frame limit mode.
     void apply_frame_limit();
@@ -85,7 +93,11 @@ class Engine {
 
     SDL_Event event{};
 
-    // Whether the swap interval was last applied as vsync-on or off, so it
-    // is only re-applied when the mode changes.
-    bool applied_vsync = true;
+    // Tracks whether the frame limit has ever been applied, and (after the
+    // first application) whether the last applied state was vsync-on or
+    // off. The first application queries the driver's real state, because
+    // the driver may start uncapped even though we want vsync.
+    bool frame_limit_applied = false;
+    bool applied_vsync = false;
+    bool frame_limit_set_failed_ = false;
 };

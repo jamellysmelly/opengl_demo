@@ -38,9 +38,17 @@ The executable is produced at `build/demo`.
 ./build/demo
 ```
 
+Print the version and exit:
+
+```sh
+./build/demo --version   # or: ./build/demo -v
+```
+
 * **ESC** shows the close confirmation popup.
 * **F11** toggles fullscreen.
-* Everything else is driven from the ImGui windows.
+* Everything else is driven from the ImGui windows. The main window also
+  reports the swap interval the driver is actually using, so you can confirm
+  vsync really is on.
 
 ## Self test
 

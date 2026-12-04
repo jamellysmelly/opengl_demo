@@ -185,14 +185,37 @@ Engine::~Engine() {
 
 void Engine::apply_frame_limit() {
     bool want_vsync = this->imgui_handler.use_vsync;
+
+    // On the first call, learn the driver's real current swap interval
+    // instead of assuming one. The driver can start out uncapped even
+    // though we want vsync (that assumption is what left startup running
+    // uncapped with the checkbox ticked).
+    if (!this->frame_limit_applied) {
+        int current = -1;
+        SDL_GL_GetSwapInterval(&current);
+        this->applied_vsync = (current == 1);
+        this->frame_limit_applied = true;
+    }
+
     if (want_vsync == this->applied_vsync) {
         return;
     }
     if (!SDL_GL_SetSwapInterval(want_vsync ? 1 : 0)) {
         std::cerr << "Warning: could not set swap interval to "
                   << (want_vsync ? 1 : 0) << ": " << SDL_GetError() << "\n";
+        this->frame_limit_set_failed_ = true;
+        return;
     }
     this->applied_vsync = want_vsync;
+    this->frame_limit_set_failed_ = false;
+}
+
+int32_t Engine::current_swap_interval() const {
+    int current = -1;
+    if (SDL_GL_GetSwapInterval(&current)) {
+        return current;
+    }
+    return -1;
 }
 
 void Engine::handle_gamepad_device(SDL_JoystickID instance_id,

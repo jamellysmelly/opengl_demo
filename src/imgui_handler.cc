@@ -229,6 +229,16 @@ void ImGuiHandler::present_main_window(Engine *engine) {
     if (!this->use_vsync) {
         ImGui::SliderInt("Max FPS", &this->max_fps, 1, 1000);
     }
+    // Show the state the driver is actually using, so it is obvious whether
+    // the requested mode took effect.
+    int32_t swap = engine->current_swap_interval();
+    if (swap > 0) {
+        ImGui::Text("Vsync: on (driver swap interval = %d)", swap);
+    } else if (swap == 0) {
+        ImGui::Text("Vsync: off (uncapped)");
+    } else {
+        ImGui::Text("Vsync: state unknown (driver reports no swap interval)");
+    }
 
     ImGui::End();
 }

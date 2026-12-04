@@ -78,13 +78,42 @@ static int run_selftest() {
             glm::vec3(0.2f, -0.1f, -2.0f + frame * 0.01f);
     }
 
-    // 3. Toggle auto-rotate and the frame limiter so those paths run too.
+    // 3. Toggle auto-rotate and the frame limiter so those paths run too,
+    //    and verify the driver actually applies the requested swap interval
+    //    (this is a hard failure if a future change regresses vsync).
     demo->imgui_handler.toggle_auto_rotate = false;
+
+    // Vsync on -> the driver should report a swap interval of 1.
+    demo->imgui_handler.use_vsync = true;
+    render_one_frame(demo.get());
+    int32_t vsync_interval = demo->current_swap_interval();
+    std::cout << "[selftest] vsync on  -> driver swap interval = "
+              << vsync_interval << "\n";
+
+    // Vsync off, capped -> the driver should report a swap interval of 0.
     demo->imgui_handler.use_vsync = false;
     demo->imgui_handler.max_fps = 60;
     render_one_frame(demo.get());
+    int32_t off_interval = demo->current_swap_interval();
+    std::cout << "[selftest] vsync off -> driver swap interval = "
+              << off_interval << "\n";
     demo->imgui_handler.use_vsync = true;
     demo->imgui_handler.toggle_auto_rotate = true;
+
+    // Only enforce the exact values when the driver reports a definite
+    // state; some drivers return an error/unknown for GetSwapInterval.
+    if (vsync_interval >= 0 && vsync_interval != 1) {
+        std::cerr << "[selftest] vsync was requested but the driver swap "
+                     "interval is "
+                  << vsync_interval << " (expected 1)\n";
+        return 1;
+    }
+    if (off_interval >= 0 && off_interval != 0) {
+        std::cerr << "[selftest] vsync was disabled but the driver swap "
+                     "interval is "
+                  << off_interval << " (expected 0)\n";
+        return 1;
+    }
 
     // 4. Exercise the close-confirmation popup code path without actually
     //    quitting, then quit cleanly.
@@ -103,6 +132,15 @@ static int run_selftest() {
 }
 
 int main(int argc, char **argv) {
+    // --version / -v: print the version and exit before touching SDL or GL.
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--version") == 0 ||
+            std::strcmp(argv[i], "-v") == 0) {
+            std::cout << demo_version << std::endl;
+            return 0;
+        }
+    }
+
     std::cout << demo_version << "\n" << std::endl;
     std::cout << disclaimer << std::endl;
 
