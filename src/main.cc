@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,41 +17,121 @@
 
 #include "engine.hh"
 
-int main(int argc, char *args[]) {
+#include <cstring>
+#include <string>
 
+// Renders one full frame (scene + GUI) for the current engine state.
+static void render_one_frame(Engine *demo) {
+    demo->poll_events();
+    demo->begin_frame();
+    demo->camera.update_view(demo, demo->current_shader->id());
+    demo->polygon.present_current_polygon(demo);
+    demo->imgui_handler.present_imgui(demo);
+    demo->end_frame();
+}
+
+// A short headless-ish self test that exercises the code paths most likely to
+// crash (engine construction, GL context, shader compile, ImGui init, and a
+// few real render frames across every polygon/shader/camera combination).
+// Returns 0 on success, non-zero on the first failure. Intended for CI and
+// for catching the original segmentation fault before a human has to.
+static int run_selftest() {
+    std::cout << "[selftest] starting...\n";
+
+    // 1. Constructing the Engine is the main historical crash vector: it
+    //    initializes SDL, creates the window + GL context, loads GLAD,
+    //    compiles the shaders, and initializes ImGui. If this throws or
+    //    crashes, the demo never ran.
+    auto demo = std::make_unique<Engine>();
+    std::cout << "[selftest] engine constructed. GL: " << demo->opengl_version
+              << " on " << demo->opengl_renderer << "\n";
+
+    const PolygonType polygons[] = {PolygonType::Triangle,
+                                    PolygonType::Square,
+                                    PolygonType::Cube};
+    const glm::vec3 axes[] = {CameraAxis::X, CameraAxis::Y, CameraAxis::Z};
+
+    // 2. Render a few frames for every polygon/shader/camera-axis
+    //    combination so each VBO layout, each shader program, and each
+    //    rotation axis gets exercised.
+    for (int frame = 0; frame < 5; ++frame) {
+        for (const ShaderProgram *shader :
+             {&demo->vertex_colour_shader, &demo->solid_colour_shader}) {
+            demo->current_shader = shader;
+            for (auto polygon : polygons) {
+                demo->polygon.current_polygon = polygon;
+                for (auto axis : axes) {
+                    demo->camera.current_rotate_axis = axis;
+                    demo->camera.current_rotate_angle += 0.3f;
+                    render_one_frame(demo.get());
+
+                    if (glGetError() != GL_NO_ERROR) {
+                        std::cerr << "[selftest] GL error detected\n";
+                        return 1;
+                    }
+                }
+            }
+        }
+        // Exercise the random-colour path and a camera translation.
+        demo->polygon.rand_colour();
+        demo->camera.current_trans_vec =
+            glm::vec3(0.2f, -0.1f, -2.0f + frame * 0.01f);
+    }
+
+    // 3. Toggle auto-rotate and the frame limiter so those paths run too.
+    demo->imgui_handler.toggle_auto_rotate = false;
+    demo->imgui_handler.use_vsync = false;
+    demo->imgui_handler.max_fps = 60;
+    render_one_frame(demo.get());
+    demo->imgui_handler.use_vsync = true;
+    demo->imgui_handler.toggle_auto_rotate = true;
+
+    // 4. Exercise the close-confirmation popup code path without actually
+    //    quitting, then quit cleanly.
+    demo->imgui_handler.show_close_game_popup = true;
+    render_one_frame(demo.get());
+    demo->should_run = false;
+
+    // Dropping `demo` here runs ~Engine(), which tears down ImGui, the GL
+    // resources, the window, and SDL. A crash on the way out (e.g. releasing
+    // the font texture after the context is gone) is also a self-test
+    // failure.
+    demo.reset();
+
+    std::cout << "[selftest] PASSED\n";
+    return 0;
+}
+
+int main(int argc, char **argv) {
     std::cout << demo_version << "\n" << std::endl;
     std::cout << disclaimer << std::endl;
 
+    bool selftest = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--selftest") == 0) {
+            selftest = true;
+        }
+    }
+
     try {
+        if (selftest) {
+            return run_selftest();
+        }
 
         // Allocate the rendering engine.
         auto demo = std::make_unique<Engine>();
 
-        // Send intro text to terminal.
-        std::cout << "Running "
-                  << "on " << demo->system_platform << "...\n"
+        // Send intro text to the terminal.
+        std::cout << "Running on " << demo->system_platform << "...\n"
                   << std::endl;
 
         // Main loop.
-        while (demo->should_run == true) {
-
-            demo->poll_events();
-
-            demo->imgui_handler.present_imgui(demo.get());
-
-            demo->polygon.present_current_polygon(demo.get());
-
-            demo->camera.update_view(demo.get());
-
-            demo->update_engine();
+        while (demo->should_run) {
+            render_one_frame(demo.get());
         }
-
-        // Print all uncaught exceptions to help with debuging.
-    } catch (std::exception &e) {
-	    
-        std::cout << "Exception caught: " << e.what() << std::endl;
-
-	return -1;
+    } catch (const std::exception &e) {
+        std::cerr << "Exception caught: " << e.what() << std::endl;
+        return -1;
     }
     return 0;
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,33 +15,44 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "../deps/glew/include/GL/glew.h" // Include before OpenGL.
+#pragma once
 
-#include "../deps/SDL2/include/SDL.h"
-#include "../deps/SDL2/include/SDL_opengl.h"
+// Include the GL loader (GLAD) before any other GL header. glad/gl.h wraps
+// its declarations in extern "C" only when included from C, so include it
+// in C linkage from C++ (this is the pattern GLAD recommends for C++).
+extern "C" {
+#include "../deps/glad/include/glad/gl.h"
+}
+
+#include "../deps/SDL3/include/SDL3/SDL.h"
 
 #include "../deps/imgui/imgui.h"
-#include "../deps/imgui/imgui_impl_opengl3.h"
-#include "../deps/imgui/imgui_impl_sdl2.h"
+#include "../deps/imgui/backends/imgui_impl_opengl3.h"
+#include "../deps/imgui/backends/imgui_impl_sdl3.h"
 
-#include "../deps/glm/gtc/matrix_transform.hpp"
-#include "../deps/glm/gtc/type_ptr.hpp" // glm::value_ptr
-#include "../deps/glm/mat4x4.hpp"       // glm::mat4
-#include "../deps/glm/vec3.hpp"         // glm::vec3
-#include "../deps/glm/vec4.hpp"         // glm::vec4, glm::ivec4
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp> // glm::value_ptr
+#include <glm/mat4x4.hpp>       // glm::mat4
+#include <glm/vec3.hpp>         // glm::vec3
+#include <glm/vec4.hpp>         // glm::vec4
 
-#include <chrono>                               // std::steady_clock
-using namespace std::literals::chrono_literals; // ms
-#include <iostream>                             // std::cout
-#include <memory>                               // std::unique_ptr
-#include <thread>                               // std::this_thread::sleep_for
+#include <chrono> // std::chrono::steady_clock
+#include <cstdint>
+#include <cstdio> // sscanf
+#include <iostream>
+#include <memory>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <unordered_map>
 
-// demo v0.0.6 Feb 23rd 2024
-static const std::string demo_version = "OpenGL Demo v0.0.6";
+// Demo version.
+inline const std::string demo_version = "OpenGL Demo v0.1.0";
 
 // Disclaimer.
-static const std::string disclaimer =
-    "Copyright (C) 2022 Jamal Royce Smith \n"
+inline const std::string disclaimer =
+    "Copyright (C) 2022-2026 Jamal Royce Smith \n"
     "This program comes with ABSOLUTELY NO WARRANTY.\n"
     "This is free software, and you are welcome\n"
     "to redistribute it under certain conditions.\n\n"
@@ -49,9 +60,13 @@ static const std::string disclaimer =
     "https://github.com/jamellysmelly including \n"
     "this one!\n";
 
-// Use core profile version 4.3.0 as a minimum because
-// nouveau linux drivers does not support higher than this,
-// and we don't use any features beyond this.
-static const std::string glsl_version_string = "#version 430\n";
-static constexpr uint8_t OPENGL_MAJOR_VERSION = 4;
-static constexpr uint8_t OPENGL_MINOR_VERSION = 3;
+// Requested core profile context version. 4.6 is requested, but any core
+// profile 4.3 or newer is accepted (e.g. some older drivers only expose 4.3,
+// and the demo only uses features from 4.3 and below).
+inline constexpr int OPENGL_MAJOR_VERSION = 4;
+inline constexpr int OPENGL_MINOR_VERSION = 6;
+inline constexpr int OPENGL_MIN_MAJOR_VERSION = 4;
+inline constexpr int OPENGL_MIN_MINOR_VERSION = 3;
+
+// GLSL source version string matching the minimum supported core profile.
+inline const std::string glsl_version_string = "#version 430\n";

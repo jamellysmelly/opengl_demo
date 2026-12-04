@@ -1,2 +1,18 @@
+# Build directories.
 build/
-.git
+build-*/
+cmake-build-*/
+deps/SDL3/build/
+
+# Editor and OS noise.
+.vscode/
+.idea/
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.user
+.DS_Store

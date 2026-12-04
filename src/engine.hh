@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,48 +15,77 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#pragma once
+
 #include "includes.hh"
 
 #include "camera.hh"
-#include "compile_shaders.hh"
-#include "handle_gui.hh"
+#include "imgui_handler.hh"
 #include "polygon.hh"
+#include "shader_program.hh"
 
 class Engine {
   public:
-    const char *system_platform;
-    const unsigned char *opengl_version;
+    // The current platform and OpenGL version strings.
+    const char *system_platform = "unknown";
+    const char *opengl_version = "unknown";
+    const char *opengl_renderer = "unknown";
 
-    uint32_t tri_colour_shader_program, solid_colour_shader_program,
-        current_shader_program, vbo, vao;
+    // The two shader programs and the one currently in use.
+    ShaderProgram vertex_colour_shader;
+    ShaderProgram solid_colour_shader;
+    const ShaderProgram *current_shader = nullptr;
 
-    int32_t win_w = 800, win_h = 600;
+    // The vertex array and buffer objects the polygon draws into.
+    uint32_t vao = 0;
+    uint32_t vbo = 0;
+
+    // The current drawable (pixel) size of the window.
+    int32_t win_w = 800;
+    int32_t win_h = 600;
 
     bool should_run = true;
-    bool toggle_full_screen = true;
 
-    SDL_Window *window = NULL;
-    SDL_GLContext gl_context_background = NULL;
+    // The SDL window and GL context.
+    SDL_Window *window = nullptr;
+    SDL_GLContext gl_context_background = nullptr;
 
-    // Controler support.
-    SDL_GameController *pad;
-    SDL_Joystick *joy;
-    int instanceID;
+    // The gamepad, if one is connected.
+    SDL_Gamepad *pad = nullptr;
 
-    Polygon polygon;
-    Camera camera;
-    ImGuiHandler imgui_handler;
+    // The demo objects. Constructed in this order; none of them depend on
+    // each other's construction, and the Engine constructor only wires them
+    // up *after* all of them exist.
+    Polygon polygon{};
+    Camera camera{};
+    ImGuiHandler imgui_handler{};
 
     Engine();
     ~Engine();
 
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+
+    // Handles all pending SDL events.
     void poll_events();
-    void update_engine();
+
+    // Begins a frame: applies the frame limit, updates the viewport, and
+    // clears the colour and depth buffers.
+    void begin_frame();
+
+    // Ends a frame: swaps the buffers and applies software frame limiting.
+    void end_frame();
 
   private:
-    SDL_Event event;
-};
+    // (Re)applies the swap interval to match the GUI's frame limit mode.
+    void apply_frame_limit();
 
-static constexpr uint32_t window_flags =
-    (SDL_WindowFlags)(SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI |
-                      SDL_WINDOW_RESIZABLE);
+    // Handles a gamepad connect/disconnect.
+    void handle_gamepad_device(SDL_JoystickID instance_id, bool added);
+
+    SDL_Event event{};
+
+    // Whether the swap interval was last applied as vsync-on or off, so it
+    // is only re-applied when the mode changes.
+    bool applied_vsync = true;
+};

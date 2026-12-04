@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,108 +17,219 @@
 
 #include "engine.hh"
 
-Engine::Engine() {
+#include "shaders.hh"
 
+Engine::Engine() {
     std::cout << "Initializing Engine...\n" << std::endl;
 
-    // Init SDL and create window.
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
-        throw std::runtime_error(SDL_GetError());
+    // Initialize SDL (video + gamepad).
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        throw std::runtime_error(std::string("SDL_Init failed: ") +
+                                 SDL_GetError());
     }
 
-    this->window = SDL_CreateWindow(
-        demo_version.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        this->win_w, this->win_h, window_flags);
-
-    if (this->window == NULL) {
-        throw std::runtime_error(SDL_GetError());
-    }
-
-    // Set current gl core profile, version and swap interval
+    // Configure the OpenGL context we want *before* creating the window.
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                         SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, OPENGL_MAJOR_VERSION);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, OPENGL_MINOR_VERSION);
-    SDL_GL_SetSwapInterval(true); // Enable vsync
 
-    // Create gl context
-    this->gl_context_background = SDL_GL_CreateContext(this->window);
+    // Create the window with a property-based API (SDL3).
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING,
+                          demo_version.c_str());
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER,
+                          SDL_WINDOWPOS_CENTERED);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER,
+                          SDL_WINDOWPOS_CENTERED);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER,
+                          this->win_w);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER,
+                          this->win_h);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN,
+                           true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN,
+                           true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN,
+                           true);
 
-    if (gl_context_background == NULL) {
-        throw std::runtime_error(SDL_GetError());
+    this->window = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
+
+    if (this->window == nullptr) {
+        throw std::runtime_error(std::string("SDL_CreateWindowWithProperties "
+                                             "failed: ") +
+                                 SDL_GetError());
     }
 
-    // set gl context to the created window
-    SDL_GL_MakeCurrent(this->window, this->gl_context_background);
+    // Create the GL context and make it current.
+    this->gl_context_background = SDL_GL_CreateContext(this->window);
+    if (this->gl_context_background == nullptr) {
+        throw std::runtime_error(std::string("SDL_GL_CreateContext failed: ") +
+                                 SDL_GetError());
+    }
+    if (!SDL_GL_MakeCurrent(this->window, this->gl_context_background)) {
+        throw std::runtime_error(std::string("SDL_GL_MakeCurrent failed: ") +
+                                 SDL_GetError());
+    }
 
-    // Initialize glew context
-    glewInit();
+    // Load the GL function pointers via GLAD, resolving each entry point
+    // through SDL's GL loader. SDL has already located the GL library for
+    // the current context, so this is the most portable option and lets us
+    // avoid GLAD's own dlopen machinery.
+    if (gladLoadGL([](const char *name) -> GLADapiproc {
+            return reinterpret_cast<GLADapiproc>(
+                SDL_GL_GetProcAddress(name));
+        }) == 0) {
+        throw std::runtime_error("gladLoadGL failed: could not load "
+                                 "OpenGL function pointers");
+    }
+
+    // Report the negotiated context version and bail out if it is older
+    // than the supported minimum.
+    const char *gl_version_string = (const char *)glGetString(GL_VERSION);
+    int gl_major = 0, gl_minor = 0;
+    if (gl_version_string != nullptr) {
+        // The version is the first field, e.g. "4.6.0 ..."
+        sscanf(gl_version_string, "%d.%d", &gl_major, &gl_minor);
+    }
+    bool version_ok = (gl_major > OPENGL_MIN_MAJOR_VERSION) ||
+                      (gl_major == OPENGL_MIN_MAJOR_VERSION &&
+                       gl_minor >= OPENGL_MIN_MINOR_VERSION);
+    if (!version_ok) {
+        throw std::runtime_error(std::string("OpenGL core profile ") +
+                                 std::to_string(OPENGL_MIN_MAJOR_VERSION) +
+                                 "." +
+                                 std::to_string(OPENGL_MIN_MINOR_VERSION) +
+                                 " or newer is required, but the driver "
+                                 "only provides " +
+                                 (gl_version_string ? gl_version_string : "?") +
+                                 ". Please update your graphics driver.");
+    }
+
+    this->opengl_version = gl_version_string ? gl_version_string : "unknown";
+    this->opengl_renderer =
+        (const char *)glGetString(GL_RENDERER) ?
+            (const char *)glGetString(GL_RENDERER)
+            : "unknown";
+    this->system_platform = SDL_GetPlatform();
+
+    std::cout << "OpenGL " << this->opengl_version << " on "
+              << this->opengl_renderer << " (" << this->system_platform
+              << ")\n";
+
+    // Default state.
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
 
-    // Compile and set shaders.
-    this->tri_colour_shader_program =
-        common_get_shader_program(tri_colour_vertex_shader_source.c_str(),
-                                  tri_colour_fragment_shader_source.c_str());
-
-    this->solid_colour_shader_program =
-        common_get_shader_program(solid_colour_vertex_shader_source.c_str(),
-                                  solid_colour_fragment_shader_source.c_str());
-
-    this->current_shader_program = this->tri_colour_shader_program;
-
-    // Generate buffers.
+    // Generate the vertex array and buffer objects used for the polygon.
     glGenVertexArrays(1, &this->vao);
     glGenBuffers(1, &this->vbo);
+    ShaderProgram::log_gl_error("vao/vbo generation");
 
-    // Init ImGUI
-    this->imgui_handler = ImGuiHandler(this);
+    // Compile and link the shader programs, then default to the vertex-colour
+    // one.
+    this->vertex_colour_shader = ShaderProgram(
+        "vertex_colour", vertex_colour_vertex_shader_source,
+        vertex_colour_fragment_shader_source);
+    this->solid_colour_shader = ShaderProgram(
+        "solid_colour", solid_colour_vertex_shader_source,
+        solid_colour_fragment_shader_source);
+    this->current_shader = &this->vertex_colour_shader;
 
-    // Allocate Camera object.
-    this->camera = Camera();
+    // Initialize the GUI now that the window and GL context exist. This is
+    // done *after* every other member is constructed, so the handler can
+    // safely reference them.
+    this->imgui_handler.init(this);
 
-    // Allocate all polygon objects.
-    this->polygon = Polygon();
+    // Apply the default frame limit (vsync on).
+    this->apply_frame_limit();
 
-    // Get the current system platform.
-    // Get current opengl and driver version string.
-    this->opengl_version = glGetString(GL_VERSION);
-    this->system_platform = SDL_GetPlatform();
+    std::cout << "Engine initialized.\n" << std::endl;
 }
 
 Engine::~Engine() {
-    std::cout << "Quitting..." << std::endl;
+    std::cout << "Quitting...\n" << std::endl;
 
-    // ImGui Cleanup
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplSDL2_Shutdown();
-    ImGui::DestroyContext();
+    // Tear down the GUI *before* destroying the GL context: ImGui releases
+    // its font texture, which requires a live GL context.
+    this->imgui_handler.shutdown();
 
-    // SDL2 Cleanup
-    SDL_GL_DeleteContext(this->gl_context_background);
-    SDL_DestroyWindow(this->window);
+    // Release the shader programs (they are destroyed here explicitly; the
+    // member destructors are also a no-op if already 0).
+    // (The ShaderProgram members are destroyed automatically after the body.)
+
+    if (this->pad != nullptr) {
+        SDL_CloseGamepad(this->pad);
+        this->pad = nullptr;
+    }
+
+    if (this->vao != 0) {
+        glDeleteVertexArrays(1, &this->vao);
+        this->vao = 0;
+    }
+    if (this->vbo != 0) {
+        glDeleteBuffers(1, &this->vbo);
+        this->vbo = 0;
+    }
+    if (this->gl_context_background != nullptr) {
+        SDL_GL_DestroyContext(this->gl_context_background);
+        this->gl_context_background = nullptr;
+    }
+    if (this->window != nullptr) {
+        SDL_DestroyWindow(this->window);
+        this->window = nullptr;
+    }
     SDL_Quit();
 }
 
-static void trigger_full_screen(Engine *engine) {
-    if (engine->toggle_full_screen == true) {
-        SDL_SetWindowFullscreen(engine->window, SDL_WINDOW_FULLSCREEN_DESKTOP);
-        engine->toggle_full_screen = false;
+void Engine::apply_frame_limit() {
+    bool want_vsync = this->imgui_handler.use_vsync;
+    if (want_vsync == this->applied_vsync) {
+        return;
+    }
+    if (!SDL_GL_SetSwapInterval(want_vsync ? 1 : 0)) {
+        std::cerr << "Warning: could not set swap interval to "
+                  << (want_vsync ? 1 : 0) << ": " << SDL_GetError() << "\n";
+    }
+    this->applied_vsync = want_vsync;
+}
+
+void Engine::handle_gamepad_device(SDL_JoystickID instance_id,
+                                   bool added) {
+    if (added) {
+        this->pad = SDL_OpenGamepad(instance_id);
+        if (this->pad != nullptr) {
+            std::cout << "Gamepad connected: "
+                      << SDL_GetGamepadName(this->pad) << "\n";
+        }
     } else {
-        SDL_SetWindowFullscreen(engine->window, 0);
-        engine->toggle_full_screen = true;
+        if (this->pad != nullptr) {
+            SDL_CloseGamepad(this->pad);
+            this->pad = nullptr;
+            std::cout << "Gamepad disconnected.\n";
+        }
     }
 }
 
+static void trigger_full_screen(Engine *engine) {
+    SDL_WindowFlags flags = SDL_GetWindowFlags(engine->window);
+    bool is_fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
+    SDL_SetWindowFullscreen(engine->window, !is_fullscreen);
+}
+
 void Engine::poll_events() {
-    while (SDL_PollEvent(&this->event) == (uint32_t) true) {
-        ImGui_ImplSDL2_ProcessEvent(&this->event);
+    while (SDL_PollEvent(&this->event)) {
+        // Let ImGui see the event first (keyboard/gamepad navigation).
+        ImGui_ImplSDL3_ProcessEvent(&this->event);
+
         switch (this->event.type) {
-        case SDL_QUIT:
+        case SDL_EVENT_QUIT:
             this->should_run = false;
             break;
-        case SDL_KEYDOWN:
-            switch (this->event.key.keysym.sym) {
+
+        case SDL_EVENT_KEY_DOWN:
+            switch (this->event.key.key) {
             case SDLK_ESCAPE:
                 this->imgui_handler.show_close_game_popup = true;
                 break;
@@ -129,33 +240,52 @@ void Engine::poll_events() {
                 break;
             }
             break;
-        case SDL_MOUSEBUTTONDOWN:
+
+        case SDL_EVENT_GAMEPAD_ADDED:
+            this->handle_gamepad_device(this->event.gdevice.which, true);
             break;
-        case SDL_WINDOWEVENT_SIZE_CHANGED:
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            this->handle_gamepad_device(this->event.gdevice.which, false);
             break;
+
         default:
-            continue;
+            break;
         }
     }
 }
 
-void Engine::update_engine() {
-    
-    // Cap Frame rate.
-    std::this_thread::sleep_for(1ms);
+void Engine::begin_frame() {
+    // Apply any frame-limit change made through the GUI this frame.
+    this->apply_frame_limit();
 
-    // Update window when resized.
-    SDL_GL_GetDrawableSize(this->window, &this->win_w, &this->win_h);
-
-    // Set the viewport to the current window size.
+    // Query the current drawable size (this is the pixel size, so high-DPI
+    // is handled correctly) and set the viewport to match.
+    SDL_GetWindowSizeInPixels(this->window, &this->win_w, &this->win_h);
     glViewport(0, 0, this->win_w, this->win_h);
 
-    // Clear depth buffer bits for each frame.
-    glClear(GL_DEPTH_BUFFER_BIT);
+    // Clear to the current background colour, and clear depth.
+    glClearColor(this->imgui_handler.background_colour.x,
+                 this->imgui_handler.background_colour.y,
+                 this->imgui_handler.background_colour.z,
+                 this->imgui_handler.background_colour.w);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
 
-    // Swap imgui buffer data to screen.
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-
-    // Swap vertex buffer object data to screen.
+void Engine::end_frame() {
+    // Swap the buffers to present the frame.
     SDL_GL_SwapWindow(this->window);
+
+    // Software frame limiting: if vsync is off, sleep until the per-frame
+    // budget is reached. With vsync on, the GPU paces us and we skip the
+    // sleep entirely.
+    double budget = this->imgui_handler.frame_time_budget();
+    if (budget > 0.0) {
+        std::chrono::steady_clock::time_point target =
+            std::chrono::steady_clock::now() +
+            std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                std::chrono::duration<double>(budget));
+        while (std::chrono::steady_clock::now() < target) {
+            std::this_thread::yield();
+        }
+    }
 }

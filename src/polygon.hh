@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,116 +15,107 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-class Triangle {
-  public:
-    Triangle();
-    ~Triangle();
+#pragma once
 
-    float main_vertices[18] = {
-        // Position         // Colour
-        0.5f,  0.5f,  0.0f, 1.0f, 0.0f, 0.0f, // Top right
-        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Top Left
-        -0.5f, 0.5f,  0.0f, 0.0f, 0.0f, 1.0f, // Bottom left
-    };
+#include "includes.hh"
+
+// The supported polygon types.
+enum class PolygonType {
+    Triangle = 0,
+    Square = 1,
+    Cube = 2
 };
 
-class Square {
-  public:
-    Square();
-    ~Square();
-
-    float main_vertices[36] = {
-        // Position         // Colour
-        0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f,   // // Top right
-        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // // Top Left
-        -0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f,  // // Bottom left
-                                              //
-        0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f,   // // Top right
-        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // // Top Left
-        0.5f, -0.5f, 0.0f, 0.0f, 0.0f, 1.0f,  // // Bottom left
-    };
-};
-
-class Cube {
-  public:
-    Cube();
-    ~Cube();
-
-    float main_vertices[216] = {
-        // Position          // Colour
-        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, // // Top right
-        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,  // // Top Left
-        -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,   // // Bottom left
-                                               //
-        0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,   // // Top right
-        -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, // // Top Left
-        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,  // // Bottom left
-                                               //
-        0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f,   // // Top right
-        -0.5f, -0.5f, -0.5f, 1.0f, 1.0f, 0.0f, // // Top Left
-        0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,  // // Bottom left
-                                               //
-        0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,   // // Top right
-        0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  // // Top Left
-        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, // // Bottom left
-                                               //
-        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, // // Top right
-        -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,   // // Top Left
-        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,  // // Bottom left
-                                               //
-        0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f,   // // Top right
-        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,  // // Top Left
-        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, // // Bottom left
-                                               //
-        -0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,   // // Top right
-        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,  // // Top Left
-        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f,   // // Bottom left
-                                               //
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,    // // Top right
-        0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  // // Top Left
-        0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,   // // Bottom left
-                                               //
-        0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,  // // Top right
-        0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,    // // Top Left
-        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f,   // // Bottom left
-                                               //
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,    // // Top right
-        0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f,   // // Top Left
-        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,  // // Bottom left
-                                               //
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,    // // Top right
-        -0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f,  // // Top Left
-        -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,   // // Bottom left
-                                               //
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,    // // Top right
-        -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,   // // Top Left
-        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f    // // Bottom left
-    };
+// All vertices are interleaved as 3 position floats + 3 colour floats
+// (stride of 24 bytes, position offset 0, colour offset 12).
+struct MeshData {
+    const float *vertices = nullptr;
+    uint32_t vertex_count = 0;
+    const char *name = "";
 };
 
 class Engine;
 
-namespace Polygons {
-static const uint32_t Triangle = 0;
-static const uint32_t Square = 1;
-static const uint32_t Cube = 2;
-}; // namespace Polygons
-
 class Polygon {
   public:
+    // Interleaved (position, colour) triangle data.
+    static constexpr float triangle_vertices[18] = {
+        // Position         // Colour
+        0.5f,  0.5f,  0.0f, 1.0f, 0.0f, 0.0f, // Top right
+        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Bottom left
+        -0.5f, 0.5f,  0.0f, 0.0f, 0.0f, 1.0f, // Top left
+    };
+
+    // The square as two triangles.
+    static constexpr float square_vertices[36] = {
+        // Position         // Colour
+        0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f,   // Top right
+        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Bottom left
+        -0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f,  // Top left
+        0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f,   // Top right
+        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Bottom left
+        0.5f, -0.5f, 0.0f, 0.0f, 0.0f, 1.0f,  // Bottom right
+    };
+
+    // The cube as 12 triangles (2 per face).
+    static constexpr float cube_vertices[216] = {
+        // Position          // Colour
+        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, // // Front
+        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
+        0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+        0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        -0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
+        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
+        0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
+        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
+        -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
+        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
+        -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
+        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f
+    };
+
+    // Returns the mesh data for the current polygon type.
+    const MeshData &current_mesh() const;
+
+    // The current solid colour, in 0..1 sRGB floats.
     glm::vec4 solid_colour = glm::vec4(1.00f, 0.00f, 0.00f, 1.00f);
 
-    uint32_t current_polygon = Polygons::Cube;
+    PolygonType current_polygon = PolygonType::Cube;
 
-    Polygon();
-    ~Polygon();
-
-    void present_current_polygon(Engine *engine);
-
+    // Sets the solid colour to a random value.
     void rand_colour();
 
+    // Binds the current mesh's data, sets up the vertex attributes, and
+    // draws it with the engine's current shader program.
+    void present_current_polygon(Engine *engine);
+
   private:
-    Triangle triangle;
-    Square square;
-    Cube cube;
+    // Returns a random float in 0..1.
+    float random_float();
+
+    std::mt19937 rng_{std::random_device{}()};
 };

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,37 +15,42 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#pragma once
+
+#include "includes.hh"
+
 class Engine;
 
-namespace CameraRotateAxis {
-static const glm::vec3 X = glm::vec3(0.5f, 0.0f, 0.0f);
-static const glm::vec3 Y = glm::vec3(0.0f, 0.5f, 0.0f);
-static const glm::vec3 Z = glm::vec3(0.0f, 0.0f, 0.5f);
-}; // namespace CameraRotateAxis
+// The supported rotation axes. glm::rotate() expects a *normalized* axis,
+// so these are unit vectors (the old code used (0.5, 0, 0) which rotated
+// about a non-unit axis and produced subtly wrong rotations).
+namespace CameraAxis {
+inline constexpr glm::vec3 X{1.0f, 0.0f, 0.0f};
+inline constexpr glm::vec3 Y{0.0f, 1.0f, 0.0f};
+inline constexpr glm::vec3 Z{0.0f, 0.0f, 1.0f};
+} // namespace CameraAxis
 
-static constexpr auto rotate_angle_min = glm::radians(0.0f);
-static constexpr auto rotate_angle_max = glm::radians(360.0f);
+// Rotation wraps after a full turn.
+inline constexpr float rotate_angle_min = 0.0f;
+inline constexpr float rotate_angle_max = glm::radians(360.0f);
 
+// The camera orbits the origin: a perspective projection, a rotation about
+// the chosen axis, and a translation. The matrices are recomputed every
+// frame in update_view(); they must not be given in-class initializers that
+// depend on other members, because glm calls are not constant expressions
+// (that was the source of the old uninitialized-memory crash).
 class Camera {
   public:
     float current_rotate_angle = rotate_angle_min;
-    glm::vec3 current_rotate_axis = CameraRotateAxis::Y;
+    glm::vec3 current_rotate_axis = CameraAxis::Y;
     glm::vec3 current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);
 
-    Camera();
-    ~Camera();
-
-    void auto_rotate();
-    void update_view(Engine *engine);
+    // Recomputes the MVP matrix for the current window size and uploads it
+    // to the given shader program. Advances the angle if auto-rotate is on.
+    void update_view(Engine *engine, uint32_t shader_program_id);
 
   private:
-    glm::mat4 projection =
-        glm::perspective(glm::radians(45.f), 4.f / 3.f, 0.99f, 10.f);
-    glm::mat4 identity = glm::mat4(1.0f);
-    glm::mat4 translation =
-        glm::translate(this->identity, this->current_trans_vec);
-    glm::mat4 rotation =
-        glm::rotate(this->translation, this->current_rotate_angle,
-                    this->current_rotate_axis);
-    glm::mat4 MVP = this->projection * this->rotation;
+    glm::mat4 projection_ = glm::mat4(1.0f);
+    glm::mat4 model_view_ = glm::mat4(1.0f);
+    glm::mat4 mvp_ = glm::mat4(1.0f);
 };

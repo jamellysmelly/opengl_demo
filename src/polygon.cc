@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,91 +17,79 @@
 
 #include "engine.hh"
 
-Triangle::Triangle() {}
-Triangle::~Triangle() {}
+namespace {
 
-Square::Square() {}
-Square::~Square() {}
+// The mesh data for each supported polygon.
+const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3, "Triangle"};
+const MeshData mesh_data_square{Polygon::square_vertices, 6, "Square"};
+const MeshData mesh_data_cube{Polygon::cube_vertices, 36, "Cube"};
 
-Cube::Cube() {}
-Cube::~Cube() {}
+} // namespace
 
-Polygon::Polygon() {
-    this->triangle = Triangle{};
-    this->square = Square{};
-    this->cube = Cube{};
+const MeshData &Polygon::current_mesh() const {
+    switch (this->current_polygon) {
+    case PolygonType::Triangle:
+        return mesh_data_triangle;
+    case PolygonType::Square:
+        return mesh_data_square;
+    case PolygonType::Cube:
+    default:
+        return mesh_data_cube;
+    }
 }
-Polygon::~Polygon() {}
 
+// Sets the solid colour to a random value.
+void Polygon::rand_colour() {
+    this->solid_colour.x = this->random_float();
+    this->solid_colour.y = this->random_float();
+    this->solid_colour.z = this->random_float();
+    this->solid_colour.w = 1.00f;
+}
+
+float Polygon::random_float() {
+    std::uniform_real_distribution<float> distribution(0.0f, 1.0f);
+    return distribution(this->rng_);
+}
+
+// Binds the current mesh's data, sets up the vertex attributes, and draws
+// it with the engine's current shader program.
 void Polygon::present_current_polygon(Engine *engine) {
-    // Bind the Vertex Array Object first, then bind and set the
-    // Vertex Buffer Object, and then configure vertex attribute.
+    const MeshData &mesh = this->current_mesh();
+
+    // Bind the VAO, then the VBO.
     glBindVertexArray(engine->vao);
     glBindBuffer(GL_ARRAY_BUFFER, engine->vbo);
 
-    // Load the current polygons verticies to the array object.
-    switch (this->current_polygon) {
-    case Polygons::Triangle:
-        glBufferData(GL_ARRAY_BUFFER, sizeof(this->triangle.main_vertices),
-                     this->triangle.main_vertices, GL_STATIC_DRAW);
-        break;
-    case Polygons::Square:
-        glBufferData(GL_ARRAY_BUFFER, sizeof(this->square.main_vertices),
-                     this->square.main_vertices, GL_STATIC_DRAW);
-        break;
-    case Polygons::Cube:
-        glBufferData(GL_ARRAY_BUFFER, sizeof(this->cube.main_vertices),
-                     this->cube.main_vertices, GL_STATIC_DRAW);
-        break;
-    }
+    // Upload the current polygon's vertices. GL_STATIC_DRAW because the
+    // data never changes for a given polygon type.
+    glBufferData(GL_ARRAY_BUFFER,
+                 static_cast<GLsizeiptr>(mesh.vertex_count * 24),
+                 mesh.vertices, GL_STATIC_DRAW);
 
-    // Enable position attribute.
+    // Attribute 0: position (3 floats), stride 24, offset 0.
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
                           (void *)0);
     glEnableVertexAttribArray(0);
-    // Enable color attribute.
+    // Attribute 1: colour (3 floats), stride 24, offset 12.
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
                           (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
-    // Pass solid_colour vec to solid_colour_shader_program.
-    glUseProgram(engine->current_shader_program);
-    if (engine->current_shader_program == engine->solid_colour_shader_program) {
-        glUniform1f(
-            glGetUniformLocation(engine->current_shader_program, "in_r"),
-            (engine->polygon.solid_colour.x));
-        glUniform1f(
-            glGetUniformLocation(engine->current_shader_program, "in_g"),
-            (engine->polygon.solid_colour.y));
-        glUniform1f(
-            glGetUniformLocation(engine->current_shader_program, "in_b"),
-            (engine->polygon.solid_colour.z));
+    // Use the current shader program and upload its uniforms.
+    glUseProgram(engine->current_shader->id());
+    if (engine->current_shader == &engine->solid_colour_shader) {
+        int32_t colour_index =
+            engine->current_shader->uniform_location("solid_colour");
+        glUniform3f(colour_index, this->solid_colour.x, this->solid_colour.y,
+                    this->solid_colour.z);
     }
 
-    // Load verticiecs to the buffer object.
-    switch (this->current_polygon) {
-    case Polygons::Triangle:
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        break;
-    case Polygons::Square:
-        glDrawArrays(GL_TRIANGLES, 0, 2 * 3);
-        break;
-    case Polygons::Cube:
-        glDrawArrays(GL_TRIANGLES, 0, 12 * 3);
-        break;
-    }
+    // Draw.
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(mesh.vertex_count));
 
-    // Unbind buffers for future use.
+    ShaderProgram::log_gl_error("polygon draw");
+
+    // Unbind for future use.
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
-}
-
-// Change solid colour to random bits from 0 to 0xffffff
-void Polygon::rand_colour() {
-    auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-    srand(now);
-    // solid_colour stores 3 floats from 0.0f to 1.0f
-    this->solid_colour.x = (rand() % 0xff + 1) / 255.f;
-    this->solid_colour.y = (rand() % 0xff + 1) / 255.f;
-    this->solid_colour.z = (rand() % 0xff + 1) / 255.f;
 }

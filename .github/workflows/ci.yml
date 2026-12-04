@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            selftest: true
+          - os: windows-latest
+            selftest: false
+          - os: macos-latest
+            selftest: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j
+
+      # Boots the engine, renders frames for every polygon/shader/camera
+      # combination, checks for GL errors, and shuts down cleanly. Runs under
+      # Xvfb with the Mesa software renderer (llvmpipe).
+      - name: Self test (Linux)
+        if: matrix.selftest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri mesa-utils
+          xvfb-run -a ./build/demo --selftest
