@@ -18,6 +18,25 @@ something.
 * Follow the existing naming and formatting. There is a `.clang-format` in the
   root — format your changes with it.
 
+## Commenting
+
+This project is meant to be read top to bottom and reused as a template, so
+the comments are part of the product, not an afterthought. The bar:
+
+* **Every file has a purpose header** right after the license block: two to
+  four lines saying what the file does and what it owns. A reader should not
+  have to grep to learn a file's role.
+* **Every public declaration documents its contract**: what it does, its
+  units (degrees vs. radians, seconds vs. ms, 0..1 vs. 0..255), ownership
+  (who frees what), and what it throws.
+* **Non-obvious statements get a *why* comment**: the reasoning, the gotcha,
+  or the bug it works around. A comment that merely restates the code
+  ("`// create the program`") adds no value and buries the ones that do.
+* **Magic numbers are named or derived**: if a literal like `24` appears, the
+  comment shows where it comes from (24 bytes = 6 floats × 4).
+* **Stale comments are a bug**: if the code changes and a comment no longer
+  matches, update or delete the comment in the same change.
+
 ## Build before you submit
 Make sure your change builds cleanly and the self test passes:
 

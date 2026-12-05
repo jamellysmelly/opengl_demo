@@ -17,6 +17,12 @@
 
 #pragma once
 
+// The single include every translation unit pulls in first. It brings in the
+// GL loader (GLAD), SDL3, Dear ImGui, and GLM (plus the standard library) in
+// the order they must appear, and defines the project-wide constants: the
+// demo version, the OpenGL context version we request, and the GLSL source
+// version.
+
 // Include the GL loader (GLAD) before any other GL header. glad/gl.h wraps
 // its declarations in extern "C" only when included from C, so include it
 // in C linkage from C++ (this is the pattern GLAD recommends for C++).

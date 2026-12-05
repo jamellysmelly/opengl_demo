@@ -19,6 +19,11 @@
 
 #include "includes.hh"
 
+// The GLSL source for the demo's two shader programs, as C++ string literals:
+// "vertex_colour" (per-vertex colour) and "solid_colour" (one uniform
+// colour). Each is a vertex + fragment pair; ShaderProgram compiles and
+// links them (see shader_program.hh).
+
 // Vertex shader: passes per-vertex colour through to the fragment shader.
 inline const std::string vertex_colour_vertex_shader_source = //
     glsl_version_string +                                    //
