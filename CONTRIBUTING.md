@@ -9,7 +9,8 @@ something.
   read the code top to bottom and understand what it does.
 * Linux is the primary platform. If you touch windowing or GL code, make
   sure it still builds on all three CI targets (Linux, Windows, macOS) and
-  that `./build/demo --selftest` passes on Linux.
+  that `./build/demo --selftest` passes on your Linux machine (CI only
+  builds — it does not run the demo).
 * Dependencies are pinned as exact tarballs in `cmake/deps.cmake`; don't
   vendor source trees into the repository. Add a pin line for a new
   dependency (URL + sha256), or extend `scripts/update_deps.py` if it can be

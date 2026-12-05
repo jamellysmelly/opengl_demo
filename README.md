@@ -27,13 +27,15 @@ program using modern tools/features.
 ## Supported Platforms:
 | Operating System | Architecture(s) | Status |
 | -----------      | -----------     | ----------- |
-| Linux (X11/Wayland) | x86_64       | Supported — built and self-tested in CI across three Ubuntu releases |
+| Linux (X11/Wayland) | x86_64       | Supported — built in CI across three Ubuntu releases; runtime self-tested on the author's hardware (Fedora 45 + Mesa, Debian 13 + NVIDIA) |
 | Windows          | x86_64          | Compile-only — built in CI, not tested as a target |
 | macOS            | arm64           | Compile-only — built in CI, not tested as a target |
 
 Linux is the primary platform: that's where the demo is used and where the
-self test runs. The Windows and macOS jobs exist so the code keeps building
-on those toolchains; they are not actively tested as targets.
+self test is run (by the author, on real hardware). CI builds on all three
+operating systems but never runs the demo, because the headless CI runners
+cannot provide the GL 4.6+ context it requires. The Windows and macOS jobs
+are compile guards; they are not actively tested as targets.
 
 ## Controls:
 * **ESC** – show the close confirmation popup.

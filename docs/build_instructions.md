@@ -65,7 +65,7 @@ What each package is for:
 | `libxss-dev` | X screensaver extension |
 | `libxkbcommon-dev` | keyboard handling for the Wayland driver |
 | `libwayland-dev` | the Wayland video driver |
-| `libgl1-mesa-dri` | Mesa software GPU drivers (used by CI under Xvfb; your real driver is fine too) |
+| `libgl1-mesa-dri` | Mesa software GPU drivers (fallback when no 3D-accelerated driver is available; your real driver is fine too) |
 
 > **Install the full set, or none at all.** SDL3 enables most X11
 > extensions by default and *fails the build* (it does not degrade
@@ -74,8 +74,10 @@ What each package is for:
 > really want to disable an extension, configure with e.g.
 > `-DSDL_X11_XCURSOR=OFF` to match the packages you have.
 
-To also run `--selftest` headlessly (as CI does), add `xvfb` and
-`mesa-utils`.
+To run the demo on a headless machine (no display server), add `xvfb` and
+`mesa-utils` and launch it under `xvfb-run` — note the Mesa software
+renderer (llvmpipe) may not reach the GL 4.6 the demo requires, so in
+practice a real 3D-accelerated driver is what gets tested.
 
 ### Linux (Fedora) system packages
 
