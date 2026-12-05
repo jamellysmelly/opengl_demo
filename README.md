@@ -25,10 +25,15 @@ program using modern tools/features.
 * Please see [build instructions](/docs/build_instructions.md).
 
 ## Supported Platforms:
-| Operating System | Architecture(s) |
-| -----------      | -----------     |
-| Linux            | x86_64          |
-| Windows          | x86_64          |
+| Operating System | Architecture(s) | Status |
+| -----------      | -----------     | ----------- |
+| Linux (X11/Wayland) | x86_64       | Supported — built and self-tested in CI across three Ubuntu releases |
+| Windows          | x86_64          | Compile-only — built in CI, not tested as a target |
+| macOS            | arm64           | Compile-only — built in CI, not tested as a target |
+
+Linux is the primary platform: that's where the demo is used and where the
+self test runs. The Windows and macOS jobs exist so the code keeps building
+on those toolchains; they are not actively tested as targets.
 
 ## Controls:
 * **ESC** – show the close confirmation popup.

@@ -7,8 +7,9 @@ something.
 ## General guidelines
 * Keep it readable. The whole point of this project is that a new person can
   read the code top to bottom and understand what it does.
-* Keep it cross platform. If you touch windowing or GL code, make sure it
-  still works on both Linux and Windows.
+* Linux is the primary platform. If you touch windowing or GL code, make
+  sure it still builds on all three CI targets (Linux, Windows, macOS) and
+  that `./build/demo --selftest` passes on Linux.
 * Dependencies are pinned as exact tarballs in `cmake/deps.cmake`; don't
   vendor source trees into the repository. Add a pin line for a new
   dependency (URL + sha256), or extend `scripts/update_deps.py` if it can be

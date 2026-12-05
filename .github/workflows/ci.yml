@@ -13,28 +13,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Check dependency pins
         run: python3 scripts/update_deps.py --check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  build:
+  # Linux is the primary platform: build it and run --selftest across three
+  # Ubuntu generations, which exercise different glibc and Mesa versions.
+  # (GitHub-hosted runners are Ubuntu/Windows/macOS only, so this is the
+  # realistic cross-distro coverage; a Fedora/Arch job would need a
+  # self-hosted runner.)
+  linux:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            selftest: true
-          - os: windows-latest
-            selftest: false
-          - os: macos-latest
-            selftest: false
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+
+      # The OpenGL headers and SDL's X11/Wayland video-driver libraries must
+      # be present BEFORE configure: CMake runs find_package(OpenGL REQUIRED)
+      # and SDL3 detects its video drivers from these development packages
+      # (the bare runner images ship neither).
+      - name: Install GL and video-driver dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl-dev libegl-dev \
+            libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev \
+            libgl1-mesa-dri mesa-utils xvfb
 
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -45,9 +57,24 @@ jobs:
       # Boots the engine, renders frames for every polygon/shader/camera
       # combination, checks for GL errors, and shuts down cleanly. Runs under
       # Xvfb with the Mesa software renderer (llvmpipe).
-      - name: Self test (Linux)
-        if: matrix.selftest
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libgl1-mesa-dri mesa-utils
-          xvfb-run -a ./build/demo --selftest
+      - name: Self test
+        run: xvfb-run -a ./build/demo --selftest
+
+  # Windows and macOS are not tested targets (no selftest runs there): they
+  # are compile-only guards so the MSVC/Clang code paths keep building and
+  # any breakage surfaces before someone actually needs to build there.
+  compile-only:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j
