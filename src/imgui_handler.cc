@@ -15,10 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// ImGuiHandler's implementation: ImGui context setup/teardown and one draw
+// function per window. All of them are called from present_imgui(), which
+// runs once per frame (see Engine's frame loop).
+
 #include "engine.hh"
 
 void ImGuiHandler::init(Engine *engine) {
-    // Set up the Dear ImGui context.
+    // Set up the Dear ImGui context (a process-wide singleton) and use the
+    // built-in dark theme.
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
@@ -50,6 +55,9 @@ void ImGuiHandler::shutdown() {
     if (!this->initialized) {
         return;
     }
+    // Teardown is the exact reverse of init(): backends first, then the
+    // context (DestroyContext frees everything, including the font
+    // texture, which needs a live GL context).
     ImGui_ImplSDL3_Shutdown();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui::DestroyContext();
@@ -76,6 +84,8 @@ void ImGuiHandler::present_close_game_popup(Engine *engine) {
         if (ImGui::Button("OK", ImVec2(120, 0))) {
             engine->should_run = false;
         }
+        // OK gets the initial focus so Enter/keyboard navigation confirms
+        // it (the safer default for a "really quit?" popup).
         ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(120, 0))) {
@@ -96,7 +106,9 @@ void ImGuiHandler::present_colour_window(Engine *engine) {
     ImGui::Begin("Colour window");
     ImGui::Text("Manipulate the colours and more.");
 
-    // Edit the background colour.
+    // Edit the background colour. ImGui's colour edits work on raw float
+    // arrays, so cast the first three floats of the glm::vec4 (x, y, z;
+    // the w is left untouched).
     ImGui::ColorEdit3("background colour",
                       (float *)&this->background_colour);
 
@@ -244,7 +256,10 @@ void ImGuiHandler::present_main_window(Engine *engine) {
 }
 
 void ImGuiHandler::present_imgui(Engine *engine) {
-    // Start the Dear ImGui frame.
+    // Start the Dear ImGui frame. The two backend NewFrames must be called
+    // in this order (OpenGL3, then SDL3) before ImGui::NewFrame, and
+    // present_imgui() itself runs after the 3D scene has been drawn, so
+    // the GUI lands on top of it.
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();

@@ -19,6 +19,14 @@
 
 #include "includes.hh"
 
+// The GUI: owns the Dear ImGui context and backend bindings, holds every
+// user-visible setting the Engine and Camera read (colours, polygon type,
+// camera parameters, frame limiting), and draws all windows each frame.
+//
+// It is constructed by the Engine but initialized later (init() needs a
+// live window and GL context), and is the last thing torn down before the
+// GL context is destroyed (it releases a font texture).
+
 class Engine;
 
 // Owns the Dear ImGui context and backend bindings, and draws all GUI
@@ -70,6 +78,9 @@ class ImGuiHandler {
     double frame_time_budget() const;
 
   private:
+    // One function per window, each drawn only when its toggle is on
+    // (present_imgui decides). The main window is always drawn; it is the
+    // hub that switches the others on and off.
     void present_close_game_popup(Engine *engine);
     void present_colour_window(Engine *engine);
     void present_camera_window(Engine *engine);

@@ -2,7 +2,8 @@
 #
 # Dependencies come from pinned release tarballs (see cmake/deps.cmake) and
 # are fetched at configure time by FetchContent:
-#   * SDL3        -> SDL3::SDL3  (shared library)
+#   * SDL3        -> SDL3::SDL3  (built statically into the demo, so the
+#                                 executable is a single portable file)
 #   * GLAD        -> glad        (static, generated for GL 4.6, kept in-repo
 #                                 under deps/glad - it is generated code, not
 #                                 a versioned dependency)
@@ -27,11 +28,14 @@ cmake_minimum_required(VERSION 3.24)
 
 project(demo VERSION 0.1.1 LANGUAGES C CXX)
 
+# The demo is C++20; the C standard only matters for the GLAD loader.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+# Default to a Release build when the user did not pick one explicitly
+# (single-config generators; multi-config ones like Xcode are left alone).
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -106,9 +110,14 @@ target_precompile_headers(imgui PRIVATE ${CMAKE_SOURCE_DIR}/deps/glad/include/gl
 
 # --- The demo ----------------------------------------------------------------
 
+# The system OpenGL (for linking) and pthreads (for std::thread, which the
+# software frame limiter uses).
 find_package(OpenGL REQUIRED)
 find_package(Threads REQUIRED)
 
+# The executable. Every source file is listed explicitly (no GLOB): the
+# project is small enough that an explicit list is clearer, and GLOB would
+# hide files added by accident.
 add_executable(demo
     src/main.cc
     src/engine.cc

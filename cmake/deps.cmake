@@ -24,6 +24,12 @@ set(DEPS
     "glm|https://github.com/g-truc/glm/archive/refs/tags/1.0.3.tar.gz|6775e47231a446fd086d660ecc18bcd076531cfedd912fbd66e576b118607001"
 )
 
+# Turn each pin line into a FetchContent declaration. URL_HASH makes CMake
+# verify the sha256 on every download, so a pinned URL that serves different
+# bytes (re-pointed tag, CDN error) fails the build instead of silently
+# changing what compiles. DOWNLOAD_EXTRACT_TIMESTAMP silences the CMake
+# warning about the extraction time of tarballs (they are not
+# deterministic).
 foreach(dep IN LISTS DEPS)
     string(REPLACE "|" ";" dep_parts ${dep})
     list(GET dep_parts 0 dep_name)

@@ -15,12 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// The program's entry point: argument parsing (--version, --selftest),
+// Engine construction, and the main loop. main.cc also holds the self test,
+// which is the smoke test that CI cannot run (the headless runners have no
+// GL 4.6 context) — see CONTRIBUTING.md.
+
 #include "engine.hh"
 
 #include <cstring>
 #include <string>
 
-// Renders one full frame (scene + GUI) for the current engine state.
+// Renders one full frame (scene + GUI) for the current engine state, in the
+// fixed order the frame must happen: input, state, 3D scene, GUI, present.
 static void render_one_frame(Engine *demo) {
     demo->poll_events();
     demo->begin_frame();
@@ -49,6 +55,8 @@ static int run_selftest() {
     const PolygonType polygons[] = {PolygonType::Triangle,
                                     PolygonType::Square,
                                     PolygonType::Cube};
+    // Every combination the demo can present: three polygons, two shaders,
+    // three rotation axes.
     const glm::vec3 axes[] = {CameraAxis::X, CameraAxis::Y, CameraAxis::Z};
 
     // 2. Render a few frames for every polygon/shader/camera-axis
@@ -132,7 +140,8 @@ static int run_selftest() {
 }
 
 int main(int argc, char **argv) {
-    // --version / -v: print the version and exit before touching SDL or GL.
+    // --version / -v: print the version and exit before touching SDL or GL
+    // (cheap, and it works even on a machine that cannot run the demo).
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--version") == 0 ||
             std::strcmp(argv[i], "-v") == 0) {
@@ -144,6 +153,7 @@ int main(int argc, char **argv) {
     std::cout << demo_version << "\n" << std::endl;
     std::cout << disclaimer << std::endl;
 
+    // --selftest: run the smoke test instead of the interactive demo.
     bool selftest = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--selftest") == 0) {

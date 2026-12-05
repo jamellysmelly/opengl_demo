@@ -54,6 +54,11 @@ PIN_RE = re.compile(r'^    "([a-z0-9]+)\|([^|"]+)\|([0-9a-f]{64})"\s*$')
 
 
 def github_get(url):
+    """GET a GitHub API URL and return the raw body, or exit with the error.
+
+    Uses GITHUB_TOKEN if set (higher rate limits); the 403/rate-limit body is
+    printed so a failed run says why.
+    """
     headers = {"User-Agent": "opengl_demo-update-deps", "Accept": "application/vnd.github+json"}
     token = os.environ.get("GITHUB_TOKEN")
     if token:
@@ -70,6 +75,11 @@ def github_get(url):
 
 
 def latest_release(name):
+    """The tag of the newest GitHub release for a dependency (e.g. 'v1.93.1').
+
+    Uses the /releases/latest endpoint, which points at the most recent
+    *published* release (drafts and pre-releases are excluded).
+    """
     repo = DEPS[name]["repo"]
     data = json.loads(github_get(f"{GITHUB_API}/repos/{repo}/releases/latest"))
     tag = data.get("tag_name")
@@ -79,6 +89,12 @@ def latest_release(name):
 
 
 def tag_to_url(name, tag):
+    """The download URL for a dependency's release tag.
+
+    'archive' deps use the tag archive; 'asset' deps use a release asset
+    whose file name uses the bare version (without the tag prefix, e.g.
+    SDL3's release tag is 'release-3.4.22' but the asset is SDL3-3.4.22.tar.gz).
+    """
     info = DEPS[name]
     if info["kind"] == "archive":
         return f"https://github.com/{info['repo']}/archive/refs/tags/{tag}.tar.gz"
@@ -103,6 +119,8 @@ def url_to_tag(name, url):
 
 
 def download_hashed(url):
+    """Download a tarball (streaming in chunks, not all into memory) and
+    return its sha256 hex digest — the value that goes into the pin line."""
     req = urllib.request.Request(url, headers={"User-Agent": "opengl_demo-update-deps"})
     try:
         with urllib.request.urlopen(req) as resp:
@@ -146,6 +164,12 @@ def write_pins(pins):
 
 
 def build():
+    """Reconfigure and rebuild the project (used with --build).
+
+    This is where a dependency bump that breaks the API surfaces: the pins
+    changed, the build now uses the new sources, and it either compiles or
+    it does not.
+    """
     print("\nReconfiguring and rebuilding (this is where breaking changes surface):")
     subprocess.run(["cmake", "-B", "build", "-DCMAKE_BUILD_TYPE=Release"], cwd=REPO, check=True)
     nproc = os.cpu_count() or 2
@@ -153,6 +177,10 @@ def build():
 
 
 def main():
+    """CLI entry point: parse arguments, build the update plan, print it,
+    then (unless --check) download the new tarballs, hash them, and rewrite
+    the pin lines in cmake/deps.cmake. Exits 1 under --check when any pin
+    is stale."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("overrides", nargs="*", metavar="name=tag",
