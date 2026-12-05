@@ -48,7 +48,7 @@ extern "C" {
 #include <unordered_map>
 
 // Demo version.
-inline const std::string demo_version = "OpenGL Demo v0.1.0";
+inline const std::string demo_version = "OpenGL Demo v0.1.1";
 
 // Disclaimer.
 inline const std::string disclaimer =
