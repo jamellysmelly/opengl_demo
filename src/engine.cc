@@ -22,19 +22,26 @@
 Engine::Engine() {
     std::cout << "Initializing Engine...\n" << std::endl;
 
-    // Initialize SDL (video + gamepad).
+    // Initialize SDL (video for the window/GL context, gamepad for GUI
+    // navigation).
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         throw std::runtime_error(std::string("SDL_Init failed: ") +
                                  SDL_GetError());
     }
 
-    // Configure the OpenGL context we want *before* creating the window.
+    // Configure the OpenGL context we want *before* creating the window
+    // (SDL reads these attributes when the context is created). The demo
+    // requests 4.6 but accepts any core profile 4.3 or newer: the driver
+    // silently downgrades the context to its maximum if it cannot give 4.6,
+    // and the code only uses features from 4.3 (checked after creation).
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                         SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, OPENGL_MAJOR_VERSION);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, OPENGL_MINOR_VERSION);
 
-    // Create the window with a property-based API (SDL3).
+    // Create the window with SDL3's property-based API (the modern way;
+    // the old SDL2 approach was a long list of typed flag arguments). Each
+    // property is a key/value pair consumed by SDL_CreateWindowWithProperties.
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING,
                           demo_version.c_str());
@@ -62,7 +69,9 @@ Engine::Engine() {
                                  SDL_GetError());
     }
 
-    // Create the GL context and make it current.
+    // Create the GL context with the attributes set above and make it
+    // current on this thread (GL calls only work when the calling thread
+    // has a context made current).
     this->gl_context_background = SDL_GL_CreateContext(this->window);
     if (this->gl_context_background == nullptr) {
         throw std::runtime_error(std::string("SDL_GL_CreateContext failed: ") +
@@ -73,10 +82,12 @@ Engine::Engine() {
                                  SDL_GetError());
     }
 
-    // Load the GL function pointers via GLAD, resolving each entry point
-    // through SDL's GL loader. SDL has already located the GL library for
-    // the current context, so this is the most portable option and lets us
-    // avoid GLAD's own dlopen machinery.
+    // Load the GL function pointers via GLAD. GLAD is a *generated* loader:
+    // instead of linking against libGL, it fills in one function pointer per
+    // GL entry point by asking a callback for each name's address. We feed
+    // it SDL's GL loader, which has already located the GL library for the
+    // current context — the most portable option, and it avoids GLAD's own
+    // dlopen machinery.
     if (gladLoadGL([](const char *name) -> GLADapiproc {
             return reinterpret_cast<GLADapiproc>(
                 SDL_GL_GetProcAddress(name));
@@ -85,12 +96,13 @@ Engine::Engine() {
                                  "OpenGL function pointers");
     }
 
-    // Report the negotiated context version and bail out if it is older
-    // than the supported minimum.
+    // Report the version the driver actually gave us (it may be lower than
+    // the 4.6 requested above) and bail out if it is older than the
+    // supported minimum.
     const char *gl_version_string = (const char *)glGetString(GL_VERSION);
     int gl_major = 0, gl_minor = 0;
     if (gl_version_string != nullptr) {
-        // The version is the first field, e.g. "4.6.0 ..."
+        // The version is the first field, e.g. "4.6.0 Core Profile ..."
         sscanf(gl_version_string, "%d.%d", &gl_major, &gl_minor);
     }
     bool version_ok = (gl_major > OPENGL_MIN_MAJOR_VERSION) ||
@@ -118,7 +130,8 @@ Engine::Engine() {
               << this->opengl_renderer << " (" << this->system_platform
               << ")\n";
 
-    // Default state.
+    // Default GL state: depth testing on, so the nearer cube faces are
+    // drawn over the farther ones.
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
 
@@ -155,9 +168,9 @@ Engine::~Engine() {
     // its font texture, which requires a live GL context.
     this->imgui_handler.shutdown();
 
-    // Release the shader programs (they are destroyed here explicitly; the
-    // member destructors are also a no-op if already 0).
-    // (The ShaderProgram members are destroyed automatically after the body.)
+    // (The ShaderProgram members are destroyed automatically after the body
+    // of this function, in member-declaration order, each deleting its GL
+    // program while the context is still alive.)
 
     if (this->pad != nullptr) {
         SDL_CloseGamepad(this->pad);
@@ -235,6 +248,7 @@ void Engine::handle_gamepad_device(SDL_JoystickID instance_id,
     }
 }
 
+// Toggles fullscreen on the engine's window (called on F11).
 static void trigger_full_screen(Engine *engine) {
     SDL_WindowFlags flags = SDL_GetWindowFlags(engine->window);
     bool is_fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
@@ -295,7 +309,7 @@ void Engine::begin_frame() {
 }
 
 void Engine::end_frame() {
-    // Swap the buffers to present the frame.
+    // Swap the buffers to present the frame to the screen.
     SDL_GL_SwapWindow(this->window);
 
     // Software frame limiting: if vsync is off, sleep until the per-frame

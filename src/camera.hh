@@ -19,6 +19,11 @@
 
 #include "includes.hh"
 
+// The virtual camera: where the viewer looks from and how the scene is
+// oriented. It holds no GL state of its own — update_view() recomputes the
+// MVP matrix from its current parameters and uploads it to the active
+// shader.
+
 class Engine;
 
 // The supported rotation axes. glm::rotate() expects a *normalized* axis,
@@ -41,6 +46,9 @@ inline constexpr float rotate_angle_max = glm::radians(360.0f);
 // (that was the source of the old uninitialized-memory crash).
 class Camera {
   public:
+    // The camera's three adjustable parameters (all edited from the GUI):
+    // how far around the current axis the scene is rotated (radians,
+    // 0..2*PI), which axis to rotate about, and where the camera sits.
     float current_rotate_angle = rotate_angle_min;
     glm::vec3 current_rotate_axis = CameraAxis::Y;
     glm::vec3 current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);

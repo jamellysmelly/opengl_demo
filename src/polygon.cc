@@ -15,11 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// Polygon's implementation: the static mesh table and the GL draw call.
+// Everything else (state, VAO/VBO, which polygon is current) is declared in
+// polygon.hh.
+
 #include "engine.hh"
 
 namespace {
 
-// The mesh data for each supported polygon.
+// The mesh data for each supported polygon: a pointer into the static
+// vertex table, the number of vertices to draw, and a display name.
+// (The counts match the tables: the cube is 12 triangles x 3 vertices.)
 const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3, "Triangle"};
 const MeshData mesh_data_square{Polygon::square_vertices, 6, "Square"};
 const MeshData mesh_data_cube{Polygon::cube_vertices, 36, "Cube"};
@@ -54,6 +60,7 @@ float Polygon::random_float() {
 // Binds the current mesh's data, sets up the vertex attributes, and draws
 // it with the engine's current shader program.
 void Polygon::present_current_polygon(Engine *engine) {
+    // The mesh to draw this frame, looked up from the current polygon type.
     const MeshData &mesh = this->current_mesh();
 
     // Bind the VAO, then the VBO.
@@ -61,7 +68,8 @@ void Polygon::present_current_polygon(Engine *engine) {
     glBindBuffer(GL_ARRAY_BUFFER, engine->vbo);
 
     // Upload the current polygon's vertices. GL_STATIC_DRAW because the
-    // data never changes for a given polygon type.
+    // data never changes for a given polygon type (24 bytes per vertex:
+    // 6 floats x 4 bytes = position + colour).
     glBufferData(GL_ARRAY_BUFFER,
                  static_cast<GLsizeiptr>(mesh.vertex_count * 24),
                  mesh.vertices, GL_STATIC_DRAW);
@@ -84,7 +92,8 @@ void Polygon::present_current_polygon(Engine *engine) {
                     this->solid_colour.z);
     }
 
-    // Draw.
+    // Draw all the mesh's vertices as triangles (no indices: the data is
+    // already per-triangle).
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(mesh.vertex_count));
 
     ShaderProgram::log_gl_error("polygon draw");

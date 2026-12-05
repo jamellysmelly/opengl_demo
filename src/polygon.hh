@@ -19,6 +19,11 @@
 
 #include "includes.hh"
 
+// The thing being drawn: a set of static meshes (triangle, square, cube),
+// the currently selected one, and the draw call (present_current_polygon).
+// The meshes are interleaved vertex data (position + colour per vertex);
+// the GL objects that hold them on the GPU (VAO/VBO) live on the Engine.
+
 // The supported polygon types.
 enum class PolygonType {
     Triangle = 0,

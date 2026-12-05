@@ -18,7 +18,10 @@
 #include "engine.hh"
 
 void Camera::update_view(Engine *engine, uint32_t shader_program_id) {
-    // Recompute the projection from the current drawable size.
+    // Recompute the projection from the current drawable size, so it stays
+    // correct when the window is resized (45-degree vertical field of view,
+    // near/far planes at 0.1 and 10 — the scene is a ~1-unit object at a
+    // distance of a few units, so anything beyond 10 is irrelevant).
     float aspect =
         (engine->win_h > 0) ? static_cast<float>(engine->win_w) /
                                   static_cast<float>(engine->win_h)
@@ -27,7 +30,10 @@ void Camera::update_view(Engine *engine, uint32_t shader_program_id) {
                                          10.0f);
 
     // Advance the angle before building the matrix so auto-rotation is
-    // visible immediately, and wrap it to a single revolution.
+    // visible immediately, and wrap it to a single revolution. (0.01 rad
+    // per frame is the fixed auto-rotate speed; it is deliberately not
+    // scaled by frame time — the rotation is a demo effect, not
+    // physics.)
     if (engine->imgui_handler.toggle_auto_rotate) {
         this->current_rotate_angle += 0.01f;
     }
@@ -35,14 +41,18 @@ void Camera::update_view(Engine *engine, uint32_t shader_program_id) {
         this->current_rotate_angle -= rotate_angle_max;
     }
 
-    // Model view: rotate about the chosen axis, then translate.
+    // Model view: rotate the object about the chosen axis, then move it to
+    // the camera position. glm multiplies right-to-left (the rightmost
+    // matrix acts on the vertex first), so the rotation happens in the
+    // object's own frame and the translation places the result.
     glm::mat4 rotation =
         glm::rotate(glm::mat4(1.0f), this->current_rotate_angle,
                     this->current_rotate_axis);
     this->model_view_ =
         glm::translate(glm::mat4(1.0f), this->current_trans_vec) * rotation;
 
-    // The combined matrix uploaded to the shader.
+    // The combined matrix uploaded to the shader: projection last, so a
+    // vertex is modelled -> placed in world/camera space -> projected.
     this->mvp_ = this->projection_ * this->model_view_;
 
     // Upload the MVP. The uniform is set on this program, so bind it first

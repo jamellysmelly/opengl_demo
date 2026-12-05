@@ -24,6 +24,11 @@
 #include "polygon.hh"
 #include "shader_program.hh"
 
+// The heart of the demo: owns the SDL window, the GL context, the GLAD-
+// loaded GL state, and the Camera/Polygon/ImGuiHandler objects, and drives
+// the frame loop. Constructing an Engine is also the most crash-prone part
+// of the program (SDL + GL + shader compile + ImGui init), which is why the
+// self test constructs one first.
 class Engine {
   public:
     // The current platform and OpenGL version strings.
@@ -44,6 +49,9 @@ class Engine {
     int32_t win_w = 800;
     int32_t win_h = 600;
 
+    // The main-loop flag; the loop (in main.cc) runs until this is set
+    // false, which happens on window close, the close-confirmation OK, or
+    // the self test finishing.
     bool should_run = true;
 
     // The SDL window and GL context.
@@ -60,9 +68,19 @@ class Engine {
     Camera camera{};
     ImGuiHandler imgui_handler{};
 
+    // Initializes SDL, creates the window and GL context (requesting an
+    // OpenGL 4.6 core context), loads GLAD, compiles both shader programs,
+    // and starts ImGui. Throws std::runtime_error on any failure (the SDL
+    // or GL message is in the error text).
     Engine();
+
+    // Tears everything down in the reverse order the constructor built it:
+    // ImGui first (it releases its font texture, which needs a live GL
+    // context), then GL objects, then the context, the window, and SDL.
     ~Engine();
 
+    // Engine holds GL objects and SDL state that must not be shared or
+    // copied.
     Engine(const Engine &) = delete;
     Engine &operator=(const Engine &) = delete;
 
@@ -91,6 +109,8 @@ class Engine {
     // Handles a gamepad connect/disconnect.
     void handle_gamepad_device(SDL_JoystickID instance_id, bool added);
 
+    // One event, reused on every poll_events() call (SDL_PollEvent fills
+    // it in place).
     SDL_Event event{};
 
     // Tracks whether the frame limit has ever been applied, and (after the
