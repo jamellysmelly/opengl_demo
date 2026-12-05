@@ -6,6 +6,10 @@ cmake-build-*/
 # Per-machine runtime state written by the running demo (window layout).
 imgui.ini
 
+# Python (scripts/update_deps.py and its tests can leave bytecode behind).
+__pycache__/
+*.pyc
+
 # Editor and OS noise.
 .vscode/
 .idea/
