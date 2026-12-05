@@ -39,12 +39,20 @@ jobs:
       # be present BEFORE configure: CMake runs find_package(OpenGL REQUIRED)
       # and SDL3 detects its video drivers from these development packages
       # (the bare runner images ship neither).
+      #
+      # SDL3 hard-fails the build on Linux for every X11 extension that is
+      # enabled (most are on by default) but whose package is missing. The
+      # set below covers each of those: X11, Xext (also provides the
+      # Xdbe/sync/shape headers), Xcursor, Xi (XInput2), Xfixes, Xrandr,
+      # Xss (screensaver). XTest is disabled in CMakeLists.txt, so libxtst-dev
+      # is not needed.
       - name: Install GL and video-driver dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libgl-dev libegl-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev libxi-dev \
+            libxcursor-dev libxfixes-dev libxss-dev \
             libxkbcommon-dev libwayland-dev \
             libgl1-mesa-dri mesa-utils xvfb
 
