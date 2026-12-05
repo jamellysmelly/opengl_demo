@@ -1,16 +1,39 @@
 # Build instructions
 
-This project vendors all of its dependencies under `deps/`, so building it
-only requires CMake and a C/C++ compiler. Nothing else needs to be installed
-or configured: SDL3, GLAD, GLM and Dear ImGui are compiled as part of the
-build.
+This project pins all of its dependencies to exact release tarballs and
+fetches them at configure time, so building it only requires CMake and a
+C/C++ compiler. Nothing else needs to be installed or configured: SDL3, GLAD,
+GLM and Dear ImGui are compiled as part of the build. The first configure of a
+build directory needs internet access; afterwards the sources are cached in
+the build directory and reconfigures/builds work offline.
 
-## External dependencies (vendored)
+## External dependencies (pinned)
 * **SDL3** v3.4.22 (https://github.com/libsdl-org/SDL/)
 * **GLAD** v2.0.8 (generated for the OpenGL 4.6 core profile, from
   https://github.com/Dav1dde/glad)
 * **GLM** v1.0.3 (https://github.com/g-truc/glm/)
 * **Dear ImGui** v1.93.1 (https://github.com/ocornut/imgui/)
+
+SDL3, GLM and Dear ImGui are pinned in `cmake/deps.cmake` as a URL plus a
+sha256 hash, so a build always compiles exactly the bytes the hash
+describes. GLAD is the exception: `deps/glad` is generated code that stays in
+the repository and changes rarely (regenerate it with the `glad` command
+shown at the top of `cmake/deps.cmake`).
+
+## Updating dependencies
+Bump a dependency to a newer release (or any exact tag) with:
+
+```sh
+python3 scripts/update_deps.py                 # update everything to the latest releases
+python3 scripts/update_deps.py imgui=v1.94.0   # or pin one dep to a specific tag
+python3 scripts/update_deps.py --check         # just report which pins are stale
+```
+
+The script rewrites the pin lines in `cmake/deps.cmake` (URL + sha256) and,
+with `--build`, reconfigures and rebuilds so any breaking changes surface
+immediately. Reconfigure an existing build directory afterwards
+(`cmake -B build`) so the new tarball is fetched. Then commit
+`cmake/deps.cmake`.
 
 ## Build tools you need
 * CMake >= v3.24
@@ -30,7 +53,18 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
 ```
 
-The executable is produced at `build/demo`.
+The executable is produced at `build/demo`. SDL3 is linked statically into
+it, so `build/demo` is a single file: copy it to another machine of the
+same architecture and it runs as long as that machine has a working X11 or
+Wayland desktop (SDL's windowing support loads the system's libX11/libwayland
+at run time). No SDL installation and no libraries copied alongside it.
+
+**Copying the binary between machines with different glibc versions:** a
+binary only runs on machines whose glibc is the same or *newer* than the
+one it was built with (e.g. one built on Fedora 45 / glibc 2.44 will fail on
+Debian 13 / glibc 2.41 with `version 'GLIBC_2.xx' not found`). Since this
+repository is a complete build recipe, the portable approach is to build on
+your *oldest* target machine — that binary then runs on all of them.
 
 ## Running
 

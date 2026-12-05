@@ -21,14 +21,14 @@
 // its declarations in extern "C" only when included from C, so include it
 // in C linkage from C++ (this is the pattern GLAD recommends for C++).
 extern "C" {
-#include "../deps/glad/include/glad/gl.h"
+#include <glad/gl.h>
 }
 
-#include "../deps/SDL3/include/SDL3/SDL.h"
+#include <SDL3/SDL.h>
 
-#include "../deps/imgui/imgui.h"
-#include "../deps/imgui/backends/imgui_impl_opengl3.h"
-#include "../deps/imgui/backends/imgui_impl_sdl3.h"
+#include <imgui.h>
+#include <imgui_impl_opengl3.h>
+#include <imgui_impl_sdl3.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp> // glm::value_ptr

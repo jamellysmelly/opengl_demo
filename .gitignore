@@ -2,7 +2,6 @@
 build/
 build-*/
 cmake-build-*/
-deps/SDL3/build/
 
 # Editor and OS noise.
 .vscode/

@@ -6,6 +6,20 @@ on:
   pull_request:
 
 jobs:
+  # Fails if a dependency could not be pinned in cmake/deps.cmake
+  # (e.g. its pin line was edited to a malformed URL) or if the pins point at
+  # tags that no longer exist. Does not update anything.
+  check-deps:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check dependency pins
+        run: python3 scripts/update_deps.py --check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   build:
     strategy:
       fail-fast: false

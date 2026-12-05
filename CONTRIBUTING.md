@@ -9,8 +9,10 @@ something.
   read the code top to bottom and understand what it does.
 * Keep it cross platform. If you touch windowing or GL code, make sure it
   still works on both Linux and Windows.
-* Don't add a dependency that can't be vendored under `deps/`. Everything the
-  build needs lives in the repository.
+* Dependencies are pinned as exact tarballs in `cmake/deps.cmake`; don't
+  vendor source trees into the repository. Add a pin line for a new
+  dependency (URL + sha256), or extend `scripts/update_deps.py` if it can be
+  pulled from a GitHub release.
 * Follow the existing naming and formatting. There is a `.clang-format` in the
   root — format your changes with it.
 
@@ -35,5 +37,6 @@ Please include:
 ## Licensing
 This project is licensed under the GNU General Public License v3.0 or later.
 By contributing you agree that your contributions are licensed under the same
-terms. The vendored dependencies under `deps/` retain their own licenses
-(zlib, MIT, and BSD) and are compatible with this project's license.
+terms. The pinned third-party dependencies (SDL3, GLAD, GLM, Dear ImGui)
+retain their own licenses (zlib, MIT, and BSD) and are compatible with this
+project's license.

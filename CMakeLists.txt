@@ -1,10 +1,22 @@
 # CMake build for the OpenGL demo.
 #
-# Dependencies are vendored under deps/ and built as part of this project:
-#   * SDL3        (deps/SDL3)      -> SDL3::SDL3
-#   * GLAD        (deps/glad)      -> glad (static, generated for GL 4.6)
-#   * GLM         (deps/glm)       -> glm (header-only)
-#   * Dear ImGui  (deps/imgui)     -> imgui
+# Dependencies come from pinned release tarballs (see cmake/deps.cmake) and
+# are fetched at configure time by FetchContent:
+#   * SDL3        -> SDL3::SDL3  (shared library)
+#   * GLAD        -> glad        (static, generated for GL 4.6, kept in-repo
+#                                 under deps/glad - it is generated code, not
+#                                 a versioned dependency)
+#   * GLM         -> glm         (header-only)
+#   * Dear ImGui  -> imgui       (core plus the SDL3 and OpenGL3 backends;
+#                                 Dear ImGui does not ship a CMakeLists.txt,
+#                                 so its sources are compiled here)
+#
+# The first configure of a build directory needs internet access to download
+# the pinned tarballs; afterwards the sources are cached in the build
+# directory and reconfigures/builds work offline.
+#
+# Update dependencies with scripts/update_deps.py (it pins the latest
+# upstream releases in cmake/deps.cmake).
 #
 # Build:
 #   cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -24,36 +36,66 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+include(FetchContent)
+
+# GLM and Dear ImGui are fetched as plain sources (their CMake projects are
+# not used), so FetchContent_Populate is called directly. On CMake >= 3.30
+# that is deprecated unless CMP0169 is OLD.
+if(POLICY CMP0169)
+    cmake_policy(SET CMP0169 OLD)
+endif()
+
 # --- Dependencies ------------------------------------------------------------
+
+# Pinned tarballs. The hashes make re-downloads verifiable: if a pinned URL
+# ever served different bytes (or a tag was re-pointed), configure fails
+# instead of silently building something else.
+include(cmake/deps.cmake)
 
 # SDL3: built from source with the X11 and Wayland video drivers enabled
 # (auto-detected from the installed system libraries).
 # XTEST is only used for synthetic input testing, so disable it to avoid a
 # hard dependency on libXtst-devel.
-set(SDL3_DIR ${CMAKE_SOURCE_DIR}/deps/SDL3)
+#
+# SDL3 itself is linked STATICALLY: the shared build makes the executable
+# depend on libSDL3.so.0 (found only through an absolute RUNPATH into the
+# build tree), so a plain `cp demo other-machine` would not run. Static
+# linking makes demo a single portable file. (SDL's *optional* system
+# libraries, like libX11, remain dynamic and are loaded at run time.)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SDL_X11_XTEST OFF CACHE BOOL "" FORCE)
 set(SDL3_BUILD_LFS OFF CACHE BOOL "" FORCE) # not needed for this project
-add_subdirectory(${SDL3_DIR} ${CMAKE_BINARY_DIR}/deps/SDL3 EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(sdl3)
 
-# GLAD: generated loader for the OpenGL 4.6 core profile.
-add_library(glad STATIC ${CMAKE_SOURCE_DIR}/deps/glad/src/gl.c)
-target_include_directories(glad PUBLIC ${CMAKE_SOURCE_DIR}/deps/glad/include)
+# GLAD: generated loader for the OpenGL 4.6 core profile. Kept in the
+# repository because it is generated code (glad2, no versioned releases):
+# regenerate with
+#   glad --api "gl:core=4.6" --out-path deps/glad --quiet --reproducible c
+add_library(glad STATIC deps/glad/src/gl.c)
+target_include_directories(glad PUBLIC deps/glad/include)
 
-# GLM: header-only.
+# GLM: header-only. Its own CMakeLists is incompatible with newer CMake
+# versions, so instead of using it we fetch the sources (without configuring
+# them) and expose the headers through a plain INTERFACE target.
+FetchContent_Populate(glm)
 add_library(glm INTERFACE)
-target_include_directories(glm INTERFACE ${CMAKE_SOURCE_DIR}/deps/glm)
+target_include_directories(glm INTERFACE ${glm_SOURCE_DIR})
 
-# Dear ImGui: core plus the SDL3 and OpenGL3 backends.
-set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/deps/imgui)
+# Dear ImGui: core plus the SDL3 and OpenGL3 backends. Dear ImGui does not
+# ship a CMakeLists.txt, so we fetch the sources (without configuring them)
+# and compile them directly.
+FetchContent_Populate(imgui)
 add_library(imgui STATIC
-    ${IMGUI_DIR}/imgui.cpp
-    ${IMGUI_DIR}/imgui_draw.cpp
-    ${IMGUI_DIR}/imgui_tables.cpp
-    ${IMGUI_DIR}/imgui_widgets.cpp
-    ${IMGUI_DIR}/imgui_demo.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
-target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+target_include_directories(imgui PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3 glad glm)
 # The ImGui backends use the GLAD loader (provided by our glad target)
 # instead of their bundled imgl3w. With IMGUI_IMPL_OPENGL_LOADER_CUSTOM the
@@ -84,13 +126,3 @@ target_link_libraries(demo PRIVATE
     Threads::Threads)
 
 target_compile_options(demo PRIVATE -Wall -Wextra)
-
-# Copy the built SDL3 shared library next to the executable so it can run
-# without being installed.
-if(NOT WIN32)
-    add_custom_command(TARGET demo POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:SDL3::SDL3>
-            ${CMAKE_BINARY_DIR}/
-        COMMENT "Copying SDL3 library next to demo")
-endif()
