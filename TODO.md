@@ -13,10 +13,10 @@ is open — never a changelog.
 
 - **Phase 6: engine/library split** (decision 2026-12-06, plan in
   ROADMAP.md): split `demo` into an `engine` library + `game` executable so
-  the layer seams become build-enforced. (The owner picked the two "later
-  Phase 6 candidates" — toy physics, asset hot-reload — first; both shipped
-  2026-12-06, so the split is the next focused item.) Open design points,
-  to be settled while the work is in flight:
+  the layer seams become build-enforced. This is the next focused item: the
+  other two candidates off the Phase 6 menu (toy physics `d5b8391`, asset
+  hot-reload `b7c148c`) shipped first, on the owner's pick. Open design
+  points, to be settled while the work is in flight:
   - Binary name: keep the executable as `demo` (selftest/docs unchanged) or
     rename to `game` (clearer, but touches README/build docs/CI).
   - Where the Engine orchestrator lives: it is engine-shaped (owns every
@@ -25,6 +25,8 @@ is open — never a changelog.
   - Define/asset plumbing (DEMO_VERSION_STRING, DEMO_SHADERS_DIR,
     DEMO_SOUNDS_DIR, POST_BUILD copies) moves to the target that owns the
     assets — check both targets still find shaders/sounds.
+  - Physics (`src/physics.{hh,cc}`) and `Body` (entity.hh) are pure logic
+    with no GL/SDL — they belong in the library with no reshaping.
 
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 

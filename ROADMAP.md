@@ -7,20 +7,25 @@ feature must stay explainable by one reader. That rules out ECS frameworks,
 job systems, reflection-based editors, and other real-engine machinery; a
 *toy* engine is the intended altitude.
 
-## Decisions made (2026-12-05, still in force)
+## Decisions made (2026-12-05/06, still in force)
 
 - **Ambition ceiling:** graphics + game framework (renderer, assets, scene,
-  game loop, audio), proven by one tiny game. No scripting/physics unless a
-  later phase explicitly opts in.
+  game loop, audio), proven by one tiny game. No scripting unless a later
+  phase explicitly opts in. Physics was the one exception the owner opted
+  into on 2026-12-06 — the toy layer shipped the same day (see below).
 - **Strategy:** the strangler refactor (Phases 1–3) is complete; features
   grow on top of the layer seams it created, not on top of the old coupling.
 
 ## Completed phases
 
 Phases 1–5 (layer split, assets + lighting, scene + entities, game loop +
-input + the proving game, audio PoC) shipped 2026-12-05/06 as v0.2.0–v0.5.0.
-Results, rationale, and per-phase detail live in `git log` and
-`TODO.md` — this file is the plan going forward, not a changelog.
+input + the proving game, audio PoC) shipped 2026-12-05/06 as v0.2.0–v0.5.0
+(CMake versions; only v0.2.0 and v0.3.0 carry git tags so far — see
+Governance), and the two first feature candidates off the Phase 6 menu — toy
+physics (`d5b8391`) and asset hot-reload (`b7c148c`) — shipped 2026-12-06
+(unversioned; the owner tags at phase boundaries). Results, rationale, and
+per-phase detail live in `git log` — this file is the plan going forward,
+not a changelog.
 
 ## Phase 6 — engine/library split ← current (decided 2026-12-06)
 
@@ -40,7 +45,8 @@ template: `engine` is the reusable half.
 **Shape (proposal, to be refined when the work starts):**
 
 - `lib/engine.a` (or `ENGINE` target): Platform, Renderer, ShaderProgram,
-  shaders/texture loading, Scene/Entity, Camera, Input, Audio, ImGuiHandler.
+  shaders/texture loading, Scene/Entity (including Body), Physics, Camera,
+  Input, Audio, ImGuiHandler.
 - `game` executable: `main.cc`, Engine orchestration, the proving game —
   the "one tiny game" the ceiling names.
 - No behaviour change: same CLI, same selftest, same binary layout under
@@ -55,25 +61,21 @@ template: `engine` is the reusable half.
 unchanged on real hardware, and no game-specific type (Game, the proving
 game's constants) leaks into the library target.
 
-### Later Phase 6 candidates (each its own decision)
+### Later candidates (each its own decision)
 
-Kept from the original menu; the split is promoted to the focused item
-above, the rest stay candidates:
-
-- ~~Toy physics (AABB + gravity)~~ — done 2026-12-06 (`src/physics.{hh,cc}`:
-  gravity, ground, walls, jump; the proving game's player motion runs
-  through it).
-- ~~Asset hot-reload (shaders and sounds re-read on a keypress)~~ — done
-  2026-12-06 (F5; `Renderer::reload_shaders()` + `Audio::reload_sounds()`,
-  both failure-tolerant).
 - A minimal Lua scripting layer — biggest scope; must stay explainable
   top-to-bottom or it does not belong in this project.
+
+(Toy physics and asset hot-reload were the other two candidates; the owner
+picked them ahead of the split on 2026-12-06 and both shipped — see the
+completed-phases note above and `git log`.)
 
 ## Governance
 
 - Every phase boundary: bump the milestone version (tag + GitHub release)
   and note the phase here. v0.2.0 is tagged and released (2026-12-06);
-  v0.3.0–v0.5.0 are tagged locally, unreleased.
+  v0.3.0 is tagged locally, unreleased — v0.4.0/v0.5.0 exist only as CMake
+  versions (no tags yet).
 - Dependency policy unchanged: pinned tarballs + `scripts/update_deps.py` +
   `check-deps` CI. New deps follow the same rule.
 - Comment style and the "stale comments are bugs" rule apply to all new code.
