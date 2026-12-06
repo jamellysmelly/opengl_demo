@@ -295,18 +295,28 @@ static void print_help() {
               << "Options:\n"
               << "  (none)       run the interactive demo\n"
               << "  --selftest   run the smoke test (engine, shaders, GL\n"
-              << "               state) instead of the demo; exits 0 on pass\n"
+              << "               state) instead of the demo\n"
               << "  --version    print version and build info, then exit\n"
               << "  -v           same as --version\n"
-              << "  --help, -h   print this help and exit\n";
+              << "  --help, -h   print this help and exit\n"
+              << "\n"
+              << "Flags are processed in order; the first one that exits\n"
+              << "(--version, --help) wins, and an unknown argument is an\n"
+              << "error.\n"
+              << "\n"
+              << "Exit codes: 0 on success, 1 on a bad argument or runtime\n"
+              << "failure (the reason is printed to stderr).\n";
 }
 
 int main(int argc, char **argv) {
     // One pass over the arguments. --version/-v and --help/-h exit before
     // touching SDL or GL (cheap, and they work even on a machine that cannot
-    // run the demo); --selftest is remembered for after the banner. Unknown
-    // arguments are reported rather than silently ignored, so a typo in a
-    // flag does not look like a no-op run.
+    // run the demo — note this also means they print no banner, which is
+    // deliberate: the banner is for a run, not for a query); --selftest is
+    // remembered for after the banner. Flags are processed in order and the
+    // first one that exits wins (--selftest --version prints the version);
+    // unknown arguments are reported rather than silently ignored, so a typo
+    // in a flag does not look like a no-op run.
     bool selftest = false;
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];
@@ -348,7 +358,10 @@ int main(int argc, char **argv) {
         }
     } catch (const std::exception &e) {
         std::cerr << "Exception caught: " << e.what() << std::endl;
-        return -1;
+        // 1, not -1: the shell sees the low 8 bits, so -1 would surface as
+        // 255 and collide with signal-death exit statuses. 1 means "ran but
+        // failed" (matching the bad-argument path above); 0 means success.
+        return 1;
     }
     return 0;
 }

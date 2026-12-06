@@ -69,8 +69,9 @@ class ImGuiHandler {
     ImGuiHandler(const ImGuiHandler &) = delete;
     ImGuiHandler &operator=(const ImGuiHandler &) = delete;
 
-    // Draws all GUI windows, renders the draw data, and applies the
-    // background colour.
+    // Draws all GUI windows and renders the draw data. (The background
+    // colour is applied by Engine::begin_frame(), not here — the GUI is
+    // drawn on top of it.)
     void present_imgui(Engine *engine);
 
     // Returns the per-frame time budget in seconds for the current limiter.

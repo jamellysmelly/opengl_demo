@@ -47,7 +47,7 @@ are compile guards; they are not actively tested as targets.
 ## Command line:
 * **`./build/demo --version`** (or `-v`) – print the version, how the binary was built, and the dependency versions it was compiled against.
 * **`./build/demo --selftest`** – run the smoke test (engine, shaders, GL state) and exit; used to catch regressions CI cannot (the headless runners have no GL context).
-* **`./build/demo --help`** (or `-h`) – print the usage text.
+* **`./build/demo --help`** (or `-h`) – print the usage text, including flag-processing order and exit codes.
 
 ## Screenshots
 ![image](https://github.com/jamellysmelly/opengl_demo/assets/112916146/e4746ba1-e552-4a47-a18f-39f5be4f8746)

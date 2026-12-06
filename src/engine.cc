@@ -215,6 +215,15 @@ void Engine::apply_frame_limit() {
     // failure sets frame_limit_set_failed_, which the GUI reports); if
     // uncapped is wanted, the unknown state already matches and nothing is
     // done.
+    //
+    // Known limitation: some drivers report an *adaptive* swap interval
+    // (also -1, meaning "follow the display's refresh") rather than failing
+    // the query. On such a driver the comparison below reads "not vsync"
+    // every frame, so with vsync wanted the demo re-issues SetSwapInterval(1)
+    // every frame — harmless (the call succeeds and the state converges) but
+    // noisy in the log if the driver rejects it. Distinguishing "query
+    // failed" from "adaptive" is not possible through SDL's API, so this is
+    // accepted rather than worked around.
     int current = this->current_swap_interval();
     if (want_vsync == (current == 1)) {
         // Already in the wanted state. Clear the failure flag too: it only

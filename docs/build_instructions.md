@@ -170,6 +170,15 @@ Print the version and exit:
 ./build/demo --version   # or: ./build/demo -v
 ```
 
+Print the usage text and exit:
+
+```sh
+./build/demo --help      # or: ./build/demo -h
+```
+
+Exit codes: `0` on success (including `--version`/`--help`), `1` on a bad
+argument or a runtime failure (the reason is printed to stderr).
+
 * **ESC** shows the close confirmation popup.
 * **F11** toggles fullscreen.
 * Everything else is driven from the ImGui windows. The main window also
@@ -186,8 +195,10 @@ down cleanly:
 ./build/demo --selftest
 ```
 
-It exits with code 0 on success. This is what the CI workflow runs, and it is
-the first thing to try if the demo crashes on your machine.
+It exits with code 0 on success (1 on failure). CI does **not** run this —
+the headless runners cannot provide the GL context it needs (see above) — so
+run it yourself before submitting a change, and first thing if the demo
+crashes on your machine.
 
 ## Troubleshooting
 * **`OpenGL core profile 4.3 or newer is required`** – your driver only
