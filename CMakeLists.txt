@@ -179,6 +179,7 @@ add_executable(demo
     src/platform.cc
     src/renderer.cc
     src/camera.cc
+    src/entity.cc
     src/polygon.cc
     src/imgui_handler.cc
     src/shader_program.cc

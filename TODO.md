@@ -11,9 +11,31 @@ is open — never a changelog.
 
 ## In focus
 
-_(Nothing in progress — the list is empty by definition; if this section
-ever holds more than one topic, one of them should be finished or
-parked.)_
+**Phase 3 — Scene + entities** (ROADMAP). Flat entity list (transform +
+mesh + material), no scene graph; hardcoded level first; decouple the
+tools layer from the scene. Slices, each a build + selftest + commit:
+
+1. Entity + Scene layer (`src/entity.hh/.cc`): `Entity {transform, mesh
+   pointer, material}`; `Scene {vector, add, build hardcoded level}`.
+   Pure data, no GL — like Polygon today. The mesh table lookup moves
+   out of Polygon.
+2. Renderer draws a Scene: `renderer.draw_scene(scene, camera_matrix,
+   camera_model_view, lighting)` computes each entity's MVP = camera
+   projection * model-view * entity.transform and draws it. The camera
+   keeps its rotation/translation (the demo's headline "rotating camera"
+   behaviour is preserved — entities compose on top of it). The lit shader
+   gets an explicit normal matrix (inverse-transpose of the model-view
+   3x3) so per-entity scale stays correct. The light stays eye-space as
+   today.
+3. Engine + GUI follow the Scene (SceneView carries the Scene; the
+   Polygon window becomes a scene window showing the entities; the solid
+   colour and material base colour move onto the selected entity).
+4. Selftest: entity-count check + full level render; docs + ROADMAP
+   result.
+
+Deferred on purpose (recorded so they are not "re-forgotten"): per-entity
+shaders (current_shader stays a global render setting), data-file levels,
+dynamic entities, scene graph.
 
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 

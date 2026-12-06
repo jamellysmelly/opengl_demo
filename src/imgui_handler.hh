@@ -20,11 +20,12 @@
 #include "includes.hh"
 
 #include "camera.hh"
+#include "entity.hh"
 #include "polygon.hh"
 
 // The GUI (the tools layer): owns the Dear ImGui context and backend
 // bindings, holds every user-visible setting the Engine and Camera read
-// (colours, polygon type, camera parameters, frame limiting), and draws all
+// (colours, lighting, camera parameters, frame limiting), and draws all
 // windows each frame.
 //
 // It is constructed by the Engine but initialized later (init() needs a
@@ -47,7 +48,7 @@ class Renderer;
 // they stay valid for the Engine's whole lifetime (well beyond any single
 // present_imgui() call).
 struct SceneView {
-    Polygon *polygon = nullptr;
+    Scene *scene = nullptr;
     Camera *camera = nullptr;
 };
 
@@ -64,7 +65,7 @@ class ImGuiHandler {
 
     // Window visibility toggles.
     bool show_colour_window = false;
-    bool show_polygon_window = false;
+    bool show_scene_window = false;
     bool show_camera_window = false;
     bool show_shader_window = false;
 
@@ -102,7 +103,7 @@ class ImGuiHandler {
     ImGuiHandler &operator=(const ImGuiHandler &) = delete;
 
     // Draws all GUI windows and renders the draw data. The scene objects it
-    // edits (polygon, camera) are passed in by the Engine, which owns them;
+    // edits (scene, camera) are passed in by the Engine, which owns them;
     // the handler mutates them but does not own them. should_run is the
     // Engine's main-loop flag, passed as a pointer so the close popup's OK
     // button can end the run without the handler knowing the Engine exists.
@@ -127,7 +128,7 @@ class ImGuiHandler {
     void present_close_game_popup(bool *should_run);
     void present_colour_window(const SceneView &scene);
     void present_camera_window(const SceneView &scene);
-    void present_polygon_window(const SceneView &scene);
+    void present_scene_window(const SceneView &scene);
     void present_shader_window();
     void present_main_window();
 

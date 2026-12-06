@@ -18,12 +18,14 @@
 // The rendering layer: owns the GL resources (the vertex array / buffer
 // objects and the shader programs, compiled from the shaders/ files on
 // disk), the per-mesh upload cache, and the draw calls. It knows nothing
-// about SDL, the window, the scene, or the GUI — it draws what it is told
-// onto whatever context Platform made current.
+// about SDL, the window, the scene's contents, or the GUI — draw_scene()
+// draws whatever Scene it is handed onto whatever context Platform made
+// current.
 
 #pragma once
 
 #include "includes.hh"
+#include "entity.hh"
 #include "polygon.hh"
 #include "shader_program.hh"
 
@@ -61,24 +63,49 @@ class Renderer {
     // (0..1 floats; w is the alpha).
     void begin_frame(const glm::vec4 &background_colour);
 
-    // Draws the mesh with the current shader program, uploading it to the
-    // VBO only when the mesh changed since the last upload. Throws
-    // std::runtime_error if no shader program is loaded (checked before any
-    // GL state is touched, so a failed draw never leaves half-set state).
+    // The lighting the lit shader shades with (the GUI edits these; the
+    // other shaders ignore them). The light direction is the direction the
+    // light *travels* (eye space; the fragment shader negates it for the
+    // dot product).
+    struct Lighting {
+        glm::vec3 direction = glm::vec3(-0.3f, -0.3f, -1.0f);
+        glm::vec3 colour = glm::vec3(1.0f, 1.0f, 1.0f);
+        glm::vec3 ambient = glm::vec3(0.1f, 0.1f, 0.1f);
+    };
+
+    // Draws every entity in the scene with the current shader program.
+    // For each entity: the MVP is the camera's projection times its
+    // model-view times the entity's transform (so the camera moves the
+    // whole view and each entity places itself within it), and the
+    // entity's own material and colours are uploaded for the shaders that
+    // read them. The lit shader additionally gets the normal matrix
+    // (inverse-transpose of the entity's model-view 3x3 — correct for any
+    // transform, scale included). Throws std::runtime_error if no shader
+    // program is loaded (checked before any GL state is touched, so a
+    // failed draw never leaves half-set state).
     //
-    // mvp and model_view have already been computed by the camera and are
-    // uploaded here alongside the mesh's own uniforms (solid colour for the
-    // solid-colour shader; light direction/colour and ambient colour for the
-    // lit shader; the material's base colour for the textured shader), so
-    // the draw is one self-contained call. model_view is only read by the
-    // lit shader (it transforms normals with it); the other shaders ignore
-    // it. base_colour is only read by the textured shader.
-    void draw(const MeshData &mesh, const glm::mat4 &mvp,
-              const glm::mat4 &model_view, const glm::vec4 &solid_colour,
-              const glm::vec3 &light_direction, const glm::vec3 &light_colour,
-              const glm::vec3 &ambient_colour, const glm::vec3 &base_colour);
+    // camera_matrix is the camera's projection * model-view (the MVP
+    // without the entity transform); camera_model_view is the same
+    // model-view the lit shader's normal matrix derives from.
+    //
+    // The per-entity mesh upload is cached by polygon type (the meshes are
+    // static), so a scene of N entities costs one upload per distinct
+    // mesh type per frame at most.
+    void draw_scene(const Scene &scene, const glm::mat4 &camera_matrix,
+                    const glm::mat4 &camera_model_view,
+                    const Lighting &lighting);
 
   private:
+    // Draws one mesh with the current shader program: uploads it to the VBO
+    // when the mesh changed since the last upload, binds the VAO, and issues
+    // the draw. The MVP and the per-entity model-view (for the lit shader's
+    // normal matrix) are passed per call, along with the entity's own
+    // colours; the light uniforms come from the Lighting the scene draw was
+    // given. Called once per entity by draw_scene().
+    void draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
+                   const glm::mat4 &model_view, const glm::vec4 &solid_colour,
+                   const glm::vec3 &base_colour, const Lighting &lighting);
+
     // Generates the sample texture's pixels (a procedural checkerboard —
     // see texture.hh) and uploads them as a GL texture. Called once from
     // init(); the texture id is deleted in ~Renderer().
@@ -93,7 +120,7 @@ class Renderer {
     uint32_t sample_texture_ = 0;
 
     // The polygon type whose vertex data is currently uploaded to the VBO
-    // (see draw). Initialised to a value that cannot match any real
+    // (see draw_mesh). Initialised to a value that cannot match any real
     // PolygonType, so the first draw always uploads. (std::optional would
     // need <optional>; a sentinel int keeps the header dependency-free.)
     int uploaded_polygon_ = -1;

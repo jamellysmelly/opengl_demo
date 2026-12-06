@@ -91,22 +91,47 @@ void Renderer::begin_frame(const glm::vec4 &background_colour) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
-                    const glm::mat4 &model_view,
-                    const glm::vec4 &solid_colour,
-                    const glm::vec3 &light_direction,
-                    const glm::vec3 &light_colour,
-                    const glm::vec3 &ambient_colour,
-                    const glm::vec3 &base_colour) {
+void Renderer::draw_scene(const Scene &scene, const glm::mat4 &camera_matrix,
+                          const glm::mat4 &camera_model_view,
+                          const Lighting &lighting) {
     // Check the shader *before* touching any GL state: the pointer is a raw
     // pointer that could in principle be null, and an unloaded program
     // (id 0) would make glUseProgram a silent no-op. Binding/uploading the
     // VBO first and checking after would mutate GL state on a context that
     // may not be usable.
     if (this->current_shader == nullptr || !this->current_shader->loaded()) {
-        throw std::runtime_error("Renderer::draw: no current shader program");
+        throw std::runtime_error("Renderer::draw_scene: no current shader "
+                                 "program");
     }
 
+    // Draw every entity. The per-entity MVP is the camera's projection *
+    // model-view times the entity's transform (glm multiplies right-to-left:
+    // the entity's transform places the vertex in world space first, then
+    // the camera's model-view moves it into eye space, then the projection
+    // projects it). The lit shader's normal matrix derives from the same
+    // model-view * the entity's transform.
+    for (size_t i = 0; i < scene.size(); ++i) {
+        const Entity &entity = scene.get(i);
+        if (entity.mesh == nullptr) {
+            // An entity with no mesh draws nothing (the Scene never builds
+            // one; this guards against a hand-constructed Entity).
+            continue;
+        }
+        glm::mat4 entity_mvp =
+            camera_matrix * entity.transform();
+        glm::mat4 entity_model_view =
+            camera_model_view * entity.transform();
+        this->draw_mesh(*entity.mesh, entity_mvp, entity_model_view,
+                        entity.solid_colour, entity.material.base_colour,
+                        lighting);
+    }
+}
+
+void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
+                         const glm::mat4 &model_view,
+                         const glm::vec4 &solid_colour,
+                         const glm::vec3 &base_colour,
+                         const Lighting &lighting) {
     // Bind the VAO, then the VBO.
     glBindVertexArray(this->vao_);
     glBindBuffer(GL_ARRAY_BUFFER, this->vbo_);
@@ -149,8 +174,8 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
         this->uploaded_polygon_ = polygon_id;
     }
 
-    // Use the current shader program (already validated above) and upload
-    // the MVP and the mesh's own uniforms.
+    // Use the current shader program (already validated by draw_scene())
+    // and upload the MVP and the mesh's own uniforms.
     glUseProgram(this->current_shader->id());
     glUniformMatrix4fv(ShaderProgram::static_uniform_location(
                            this->current_shader->id(), "MVP"),
@@ -165,15 +190,24 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
         // shades with the light's direction and colours. The light
         // direction is the direction the light *travels* (eye space); the
         // fragment shader negates it for the dot product.
-        glUniformMatrix4fv(
-            this->lit_shader.uniform_location("model_view"), 1, GL_FALSE,
-            glm::value_ptr(model_view));
+        //
+        // The normal matrix is the inverse-transpose of the model-view's
+        // upper-left 3x3: with per-entity transforms (and any scale) the
+        // plain 3x3 is no longer a correct normal transform, so the
+        // inverse-transpose is computed here. (glm::transpose(glm::inverse)
+        // is the standard normal-matrix recipe.)
+        glm::mat3 normal_matrix =
+            glm::transpose(glm::inverse(glm::mat3(model_view)));
+        glUniformMatrix3fv(this->lit_shader.uniform_location("normal_matrix"),
+                           1, GL_FALSE, glm::value_ptr(normal_matrix));
         glUniform3f(this->lit_shader.uniform_location("light_direction"),
-                    light_direction.x, light_direction.y, light_direction.z);
+                    lighting.direction.x, lighting.direction.y,
+                    lighting.direction.z);
         glUniform3f(this->lit_shader.uniform_location("light_colour"),
-                    light_colour.x, light_colour.y, light_colour.z);
+                    lighting.colour.x, lighting.colour.y, lighting.colour.z);
         glUniform3f(this->lit_shader.uniform_location("ambient_colour"),
-                    ambient_colour.x, ambient_colour.y, ambient_colour.z);
+                    lighting.ambient.x, lighting.ambient.y,
+                    lighting.ambient.z);
     } else if (this->current_shader == &this->textured_shader) {
         // The textured shader samples the sample texture from unit 0 and
         // modulates it by the material's base colour.

@@ -1,0 +1,103 @@
+/*
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "includes.hh"
+
+#include "polygon.hh"
+
+// The scene layer (Phase 3): a flat list of entities — one transform,
+// one mesh, one material each. There is deliberately no scene graph:
+// parent-transform math is the top readability killer in toy engines,
+// and a flat list keeps every entity's world transform explicit and
+// trivially editable from the GUI. Pure data, like the mesh table in
+// polygon.hh: no GL, no Engine knowledge — the Renderer draws what a
+// Scene contains.
+
+// The scene's material: what the textured shader multiplies its sampled
+// texture by. Each entity carries its own, so entities can differ without
+// touching the Renderer. The base colour is edited from the GUI; the
+// texture is the Renderer's sample texture (procedural — see texture.hh).
+struct Material {
+    glm::vec3 base_colour = glm::vec3(1.00f, 1.00f, 1.00f);
+};
+
+// One drawable object: a mesh to draw and where to put it. The mesh is a
+// pointer into the static tables in polygon.cc (they are shared, immutable
+// vertex data — the entity never owns or modifies one); the material is
+// the entity's own copy.
+struct Entity {
+    // The mesh this entity draws. Valid for the program's lifetime (the
+    // tables are static); the Scene never re-points it at temporary data.
+    const MeshData *mesh = nullptr;
+
+    // Where the entity sits in the scene: translation, then rotation about
+    // the Y axis, then scale (the usual compose order — the transform is
+    // applied to the vertex right-to-left, so the scale happens first).
+    glm::vec3 translation = glm::vec3(0.0f);
+    float rotation_y = 0.0f;
+    float scale = 1.0f;
+
+    // The entity's material (the textured shader's base colour).
+    Material material{};
+
+    // The entity's solid colour (the solid-colour shader's uniform), in
+    // 0..1 sRGB floats. Per-entity so the GUI can colour individual
+    // objects; the vertex- and lit-shaders ignore it (they take their
+    // colours from the mesh).
+    glm::vec4 solid_colour = glm::vec4(1.00f, 0.00f, 0.00f, 1.00f);
+
+    // The entity's world transform (translation * rotation * scale),
+    // computed on demand. The Renderer multiplies it by the camera's
+    // projection to get the per-entity MVP.
+    glm::mat4 transform() const;
+};
+
+// The scene: a flat list of entities and the hardcoded level that fills
+// it. The Engine owns one; the Renderer draws its entities and the GUI
+// edits them (the selected one, for now).
+class Scene {
+  public:
+    // Adds an entity and returns its index. The Scene owns the entity
+    // (the list is the owner); the pointer it stores is stable only until
+    // the next add/reserve — the GUI re-fetches by index, not by pointer.
+    size_t add(const Entity &entity);
+
+    // The entity count (the selftest checks it; the GUI iterates with it).
+    size_t size() const { return this->entities_.size(); }
+
+    // The entity at `index`. Throws std::out_of_range on a bad index
+    // (the GUI only iterates size(), and the selftest checks known ones).
+    const Entity &get(size_t index) const;
+    Entity &get(size_t index);
+
+    // The index of the entity the GUI edits (the "selected" entity), or
+    // -1 when nothing is selected. Kept as a plain int so an unset state
+    // is representable without <optional>.
+    int selected = 0;
+
+    // Replaces the scene with the hardcoded level (see the .cc for the
+    // layout). The Engine calls this once at construction.
+    void build_demo_level();
+
+    // Returns a random float in 0..1 (the GUI's "random colour" button).
+    static float random_float();
+
+  private:
+    std::vector<Entity> entities_{};
+};

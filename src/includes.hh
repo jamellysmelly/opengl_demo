@@ -55,6 +55,7 @@ extern "C" {
 #include <string_view>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 // Demo version. A string_view, not a std::string: it is a literal that is
 // only ever read (printed, passed to SDL), so the static-init heap

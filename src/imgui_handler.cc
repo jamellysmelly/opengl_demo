@@ -19,12 +19,13 @@
 // function per window. All of them are called from present_imgui(), which
 // runs once per frame (see Engine::render_one_frame()). The handler talks to
 // the Platform and Renderer it was initialized against, and mutates the
-// SceneView objects (Polygon, Camera) passed in per frame — it never
-// touches the Engine itself.
+// SceneView objects (Scene, Camera) passed in per frame — it never touches
+// the Engine itself.
 
 #include "imgui_handler.hh"
 
 #include "camera.hh"
+#include "entity.hh"
 #include "platform.hh"
 #include "polygon.hh"
 #include "renderer.hh"
@@ -160,31 +161,41 @@ void ImGuiHandler::present_colour_window(const SceneView &scene) {
     ImGui::ColorEdit3("light colour", (float *)&this->light_colour);
     ImGui::ColorEdit3("ambient colour", (float *)&this->ambient_colour);
 
-    // The polygon-colour controls only make sense for the solid-colour
-    // shader; the vertex-colour shader takes its colours from the mesh.
+    // The selected entity's colour controls only make sense for the
+    // solid-colour shader; the vertex-colour shader takes its colours from
+    // the mesh. (Scene::selected is the GUI's edit target; the Scene window
+    // changes it. Guarded because the contract allows "nothing selected".)
+    if (scene.scene->selected < 0 ||
+        (size_t)scene.scene->selected >= scene.scene->size()) {
+        ImGui::End();
+        return;
+    }
+    Entity &selected = scene.scene->get(scene.scene->selected);
     if (this->renderer_->current_shader ==
         &this->renderer_->solid_colour_shader) {
-        // Edit the polygon colour.
-        ImGui::ColorEdit3("polygon colour",
-                          (float *)&scene.polygon->solid_colour);
+        // Edit the selected entity's colour.
+        ImGui::ColorEdit3("entity colour", (float *)&selected.solid_colour);
 
-        // Click to get a random polygon colour.
-        if (ImGui::Button("Random polygon colour")) {
-            scene.polygon->rand_colour();
+        // Click to get a random colour.
+        if (ImGui::Button("Random entity colour")) {
+            selected.solid_colour.x = Scene::random_float();
+            selected.solid_colour.y = Scene::random_float();
+            selected.solid_colour.z = Scene::random_float();
+            selected.solid_colour.w = 1.00f;
         }
         // Display the current solid colour as hex.
         ImGui::SameLine();
         ImGui::Text("= #%02X%02X%02X",
-                    (int)(scene.polygon->solid_colour.x * 255.f),
-                    (int)(scene.polygon->solid_colour.y * 255.f),
-                    (int)(scene.polygon->solid_colour.z * 255.f));
+                    (int)(selected.solid_colour.x * 255.f),
+                    (int)(selected.solid_colour.y * 255.f),
+                    (int)(selected.solid_colour.z * 255.f));
     }
     // The material's base colour only makes sense for the textured shader
     // (it multiplies the sampled texture by it).
     if (this->renderer_->current_shader ==
         &this->renderer_->textured_shader) {
         ImGui::ColorEdit3("material base colour",
-                          (float *)&scene.polygon->material.base_colour);
+                          (float *)&selected.material.base_colour);
     }
     ImGui::End();
 }
@@ -230,32 +241,60 @@ void ImGuiHandler::present_camera_window(const SceneView &scene) {
     ImGui::Text("(degrees): %f",
                 glm::degrees(scene.camera->current_rotate_angle));
 
-    // Sliders for the current camera position.
+    // Sliders for the current camera position. The z range reaches past
+    // the default (-4.5) so the slider can frame the whole level.
     ImGui::Text("Current position");
     ImGui::SliderFloat("x", &scene.camera->current_trans_vec.x, -4.3f, 4.3f);
     ImGui::SliderFloat("y", &scene.camera->current_trans_vec.y, -2.0f, 2.0f);
-    ImGui::SliderFloat("z", &scene.camera->current_trans_vec.z, -6.0f, 0.0f);
+    ImGui::SliderFloat("z", &scene.camera->current_trans_vec.z, -8.0f, 0.0f);
 
-    // Click to reset the camera position.
+    // Click to reset the camera position (the default that frames the
+    // hardcoded level — see camera.hh).
     if (ImGui::Button("Reset position")) {
-        scene.camera->current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);
+        scene.camera->current_trans_vec = glm::vec3(0.0f, 0.0f, -4.5f);
     }
 
     ImGui::End();
 }
 
-void ImGuiHandler::present_polygon_window(const SceneView &scene) {
-    ImGui::Begin("Polygon window");
-    ImGui::Text("Manipulate the polygon type and more.");
+void ImGuiHandler::present_scene_window(const SceneView &scene) {
+    ImGui::Begin("Scene window");
+    ImGui::Text("The scene's entities (select one to edit it).");
 
-    if (ImGui::Button("Triangle")) {
-        scene.polygon->current_polygon = PolygonType::Triangle;
+    Scene &s = *scene.scene;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const Entity &entity = s.get(i);
+        // Label the entity by its mesh type (the mesh pointer identifies
+        // it; the level gives each type exactly one entity).
+        const char *label = "entity";
+        if (entity.mesh == &mesh_data_cube) {
+            label = "cube";
+        } else if (entity.mesh == &mesh_data_square) {
+            label = "square";
+        } else if (entity.mesh == &mesh_data_triangle) {
+            label = "triangle";
+        }
+        char button_label[64];
+        std::snprintf(button_label, sizeof(button_label), "%s #%zu%s", label,
+                      i, (int)s.selected == (int)i ? "  (selected)" : "");
+        if (ImGui::Button(button_label)) {
+            s.selected = (int)i;
+        }
     }
-    if (ImGui::Button("Square")) {
-        scene.polygon->current_polygon = PolygonType::Square;
-    }
-    if (ImGui::Button("Cube")) {
-        scene.polygon->current_polygon = PolygonType::Cube;
+
+    // Edit the selected entity's transform. The sliders write the entity's
+    // own fields; the Renderer composes them into the world transform each
+    // frame.
+    if (s.selected >= 0 && (size_t)s.selected < s.size()) {
+        Entity &selected = s.get(s.selected);
+        ImGui::Separator();
+        ImGui::Text("Selected entity transform");
+        ImGui::SliderFloat("x", &selected.translation.x, -4.0f, 4.0f);
+        ImGui::SliderFloat("y", &selected.translation.y, -4.0f, 4.0f);
+        ImGui::SliderFloat("z", &selected.translation.z, -4.0f, 4.0f);
+        ImGui::SliderFloat("rotation (deg)", &selected.rotation_y, 0.0f,
+                           glm::two_pi<float>());
+        ImGui::SliderFloat("scale", &selected.scale, 0.1f, 3.0f);
     }
 
     ImGui::End();
@@ -289,7 +328,7 @@ void ImGuiHandler::present_main_window() {
     ImGui::Checkbox("Colour window", &this->show_colour_window);
     ImGui::Checkbox("Camera window", &this->show_camera_window);
     ImGui::Checkbox("Shader window", &this->show_shader_window);
-    ImGui::Checkbox("Polygon window", &this->show_polygon_window);
+    ImGui::Checkbox("Scene window", &this->show_scene_window);
 
     // Display the current OpenGL version and renderer.
     ImGui::Text("OpenGL version: %s", this->platform_->opengl_version);
@@ -354,8 +393,8 @@ void ImGuiHandler::present_imgui(const SceneView &scene, bool *should_run) {
     if (this->show_shader_window) {
         this->present_shader_window();
     }
-    if (this->show_polygon_window) {
-        this->present_polygon_window(scene);
+    if (this->show_scene_window) {
+        this->present_scene_window(scene);
     }
     if (this->show_close_game_popup) {
         this->present_close_game_popup(should_run);

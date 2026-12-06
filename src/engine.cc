@@ -34,6 +34,11 @@ Engine::Engine() {
     // work.)
     this->renderer.init();
 
+    // Build the hardcoded level (Phase 3): the Scene is pure data, so this
+    // needs no GL context — but it runs here, next to the other init, so
+    // the Engine is fully assembled by the time the first frame draws.
+    this->scene.build_demo_level();
+
     // Initialize the GUI now that the window and GL context exist. This is
     // done *after* every other member is constructed, so the handler can
     // safely reference them. The event listener is wired here so every
@@ -57,7 +62,7 @@ Engine::~Engine() {
     this->imgui_handler.shutdown();
 
     // After this body runs, the members are destroyed in reverse
-    // declaration order (see engine.hh): imgui_handler, polygon, camera,
+    // declaration order (see engine.hh): imgui_handler, camera, scene,
     // renderer, platform. So the Renderer's ~Renderer() deletes its VAO/VBO
     // (and the shader programs delete their GL programs) while the Platform
     // still owns a live GL context — and only then does ~Platform() destroy
@@ -128,19 +133,19 @@ void Engine::render_one_frame() {
             "fully constructed?)");
     }
 
-    // Compute the MVP and draw the current mesh with it.
-    glm::mat4 mvp = this->camera.update_matrix(
+    // Compute the camera's matrices and draw the whole scene with them.
+    // The camera's projection * model-view places the view; each entity's
+    // transform places it within the view (draw_scene composes them).
+    glm::mat4 camera_matrix = this->camera.update_matrix(
         this->platform.width(), this->platform.height(),
         this->imgui_handler.toggle_auto_rotate);
-    const MeshData &mesh = this->polygon.current_mesh();
-    this->renderer.draw(mesh, mvp, this->camera.model_view(),
-                        this->polygon.solid_colour,
-                        this->imgui_handler.light_direction,
-                        this->imgui_handler.light_colour,
-                        this->imgui_handler.ambient_colour,
-                        this->polygon.material.base_colour);
+    Renderer::Lighting lighting{this->imgui_handler.light_direction,
+                                this->imgui_handler.light_colour,
+                                this->imgui_handler.ambient_colour};
+    this->renderer.draw_scene(this->scene, camera_matrix,
+                              this->camera.model_view(), lighting);
 
-    this->imgui_handler.present_imgui(SceneView{&this->polygon, &this->camera},
+    this->imgui_handler.present_imgui(SceneView{&this->scene, &this->camera},
                                       &this->should_run);
 
     this->platform.present();

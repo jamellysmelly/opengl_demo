@@ -19,18 +19,12 @@
 
 #include "includes.hh"
 
+#include "polygon.hh" // CameraAxis (the rotation axes live in the scene layer)
+
 // The virtual camera: where the viewer looks from and how the scene is
 // oriented. It holds no GL state of its own and knows nothing about the
 // Engine — update_matrix() recomputes the MVP from its current parameters
 // and the viewport aspect, and returns it for the Renderer to upload.
-
-// The supported rotation axes. glm::rotate() expects a *normalized* axis,
-// so these are unit vectors.
-namespace CameraAxis {
-inline constexpr glm::vec3 X{1.0f, 0.0f, 0.0f};
-inline constexpr glm::vec3 Y{0.0f, 1.0f, 0.0f};
-inline constexpr glm::vec3 Z{0.0f, 0.0f, 1.0f};
-} // namespace CameraAxis
 
 // Rotation wraps after a full turn.
 inline constexpr float rotate_angle_min = 0.0f;
@@ -46,9 +40,12 @@ class Camera {
     // The camera's three adjustable parameters (all edited from the GUI):
     // how far around the current axis the scene is rotated (radians,
     // 0..2*PI), which axis to rotate about, and where the camera sits.
+    // The default distance frames the hardcoded level (its entities span
+    // x = -1.6..1.6 — see Scene::build_demo_level()); the GUI's sliders
+    // and reset button use the same value.
     float current_rotate_angle = rotate_angle_min;
     glm::vec3 current_rotate_axis = CameraAxis::Y;
-    glm::vec3 current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);
+    glm::vec3 current_trans_vec = glm::vec3(0.0f, 0.0f, -4.5f);
 
     // Recomputes the MVP matrix for the current window size and returns it
     // (the Renderer uploads it). Advances the angle if auto_rotate is on.

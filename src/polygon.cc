@@ -15,28 +15,109 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Polygon's implementation: the mesh table lookup and the random colour.
-// The static vertex tables and the class contract are in polygon.hh; the GL
-// draw call lives in Renderer.
+// The mesh table's implementation: the static vertex data, the per-type
+// mesh data, and the lookup. Pure data, no GL (the draw call lives in
+// Renderer). See polygon.hh for the contract.
 
 #include "polygon.hh"
 
 namespace {
 
-// The mesh data for each supported polygon: a pointer into the static
-// vertex table and the number of vertices to draw. (The counts match the
-// tables: the cube is 12 triangles x 3 vertices.)
-const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3,
-                                  static_cast<int>(PolygonType::Triangle)};
-const MeshData mesh_data_square{Polygon::square_vertices, 6,
-                                static_cast<int>(PolygonType::Square)};
-const MeshData mesh_data_cube{Polygon::cube_vertices, 36,
-                              static_cast<int>(PolygonType::Cube)};
+// Interleaved (position, normal, colour, UV) triangle data. The tables are
+// hand-aligned into readable columns; keep them that way. Winding is CCW
+// and normals are unit length (verified when the tables were written — if
+// they are ever edited, re-verify winding or the lighting breaks
+// silently).
+
+// One CCW triangle in the z=0 plane.
+constexpr float triangle_vertices[33] = {
+      0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  1.0f,  1.0f,
+     -0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  0.0f,  1.0f,
+     -0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+};
+
+// The square as two triangles.
+constexpr float square_vertices[66] = {
+    // top-right, top-left, bottom-left
+      0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  1.0f,  1.0f,
+     -0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  0.0f,  1.0f,
+     -0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+    // top-right, bottom-left, bottom-right
+      0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  1.0f,  1.0f,
+     -0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+      0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  0.0f,
+};
+
+// The cube as 12 triangles (2 per face; position, normal, colour, UV per
+// vertex). Every vertex of a face carries that face's normal (flat shading:
+// no smooth normals, which keeps the lighting readable on a cube) and its
+// own 0..1 UV square.
+constexpr float cube_vertices[396] = {
+    // front (+z)
+     -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+      0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // front (+z)
+     -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+     -0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  1.0f,  0.0f,  1.0f,  1.0f,
+    // back (-z)
+      0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+     -0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+     -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // back (-z)
+      0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+     -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+      0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  1.0f,  0.0f,  1.0f,
+    // right (+x)
+      0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,  -0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+      0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // right (+x)
+      0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+      0.5f,   0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // left (-x)
+     -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+     -0.5f,  -0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+     -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // left (-x)
+     -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+     -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  1.0f,
+     -0.5f,   0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  1.0f,  0.0f,  1.0f,
+    // top (+y)
+     -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+      0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // top (+y)
+     -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+     -0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+    // bottom (-y)
+     -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+      0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  1.0f,  0.0f,  1.0f,  1.0f,
+    // bottom (-y)
+     -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  1.0f,
+      0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  1.0f,  0.0f,  1.0f,  1.0f,
+};
 
 } // namespace
 
-const MeshData &Polygon::current_mesh() const {
-    switch (this->current_polygon) {
+// The mesh data for each supported polygon: a pointer into the static
+// vertex table and the number of vertices to draw. (The counts match the
+// tables: the cube is 12 triangles x 3 vertices.) These are the objects
+// the Scene's entities point at.
+const MeshData mesh_data_triangle{triangle_vertices, 3,
+                                  static_cast<int>(PolygonType::Triangle)};
+const MeshData mesh_data_square{square_vertices, 6,
+                                static_cast<int>(PolygonType::Square)};
+const MeshData mesh_data_cube{cube_vertices, 36,
+                              static_cast<int>(PolygonType::Cube)};
+
+const MeshData &mesh_data_for(PolygonType type) {
+    switch (type) {
     case PolygonType::Triangle:
         return mesh_data_triangle;
     case PolygonType::Square:
@@ -48,18 +129,5 @@ const MeshData &Polygon::current_mesh() const {
     // throw (rather than a silent fallback to one of the meshes) means a
     // future fourth enum value cannot hide behind a wrong-but-plausible
     // default.
-    throw std::runtime_error("current_mesh: unknown PolygonType value");
-}
-
-// Sets the solid colour to a random value.
-void Polygon::rand_colour() {
-    this->solid_colour.x = this->random_float();
-    this->solid_colour.y = this->random_float();
-    this->solid_colour.z = this->random_float();
-    this->solid_colour.w = 1.00f;
-}
-
-float Polygon::random_float() {
-    std::uniform_real_distribution<float> distribution(0.0f, 1.0f);
-    return distribution(this->rng_);
+    throw std::runtime_error("mesh_data_for: unknown PolygonType value");
 }

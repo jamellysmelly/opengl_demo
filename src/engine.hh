@@ -20,6 +20,7 @@
 #include "includes.hh"
 
 #include "camera.hh"
+#include "entity.hh"
 #include "imgui_handler.hh"
 #include "platform.hh"
 #include "polygon.hh"
@@ -27,7 +28,7 @@
 
 // The orchestrator: owns the Platform (SDL window + GL context), the
 // Renderer (GL resources + draw calls), and the scene/tools objects
-// (Camera, Polygon, ImGuiHandler), and drives the frame loop by wiring
+// (Camera, Scene, ImGuiHandler), and drives the frame loop by wiring
 // them together. It does no GL or SDL work itself. Constructing an Engine
 // is the most crash-prone part of the program (SDL + GL + shader compile +
 // ImGui init), which is why the self test constructs one first.
@@ -44,7 +45,7 @@ class Engine {
     // above it is deleted while the context is still alive.
     Platform platform{};
     Renderer renderer{};
-    Polygon polygon{};
+    Scene scene{};
     Camera camera{};
     ImGuiHandler imgui_handler{};
 

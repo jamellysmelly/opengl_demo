@@ -179,6 +179,24 @@ static int run_selftest() {
               << demo->platform.opengl_version << " on "
               << demo->platform.opengl_renderer << "\n";
 
+    // 1b. The hardcoded level must exist and be well-formed: one entity
+    //     per polygon type, each with a mesh pointer. (A regression here —
+    //     an empty or malformed level — would make every render check below
+    //     vacuous.)
+    if (demo->scene.size() != 3) {
+        std::cerr << "[selftest] expected 3 entities in the demo level, got "
+                  << demo->scene.size() << "\n";
+        return 1;
+    }
+    for (size_t i = 0; i < demo->scene.size(); ++i) {
+        if (demo->scene.get(i).mesh == nullptr) {
+            std::cerr << "[selftest] entity " << i << " has no mesh\n";
+            return 1;
+        }
+    }
+    std::cout << "[selftest] scene check passed (" << demo->scene.size()
+              << " entities, all with meshes)\n";
+
     // 2. Pixel-level check: set a deliberately wrong viewport, run
     //    update_window_size() (which must correct it), clear the framebuffer
     //    to a known colour, read the corner pixel back, and verify both.
@@ -233,7 +251,9 @@ static int run_selftest() {
 
     // 3. Render a few frames for every polygon/shader/camera-axis
     //    combination so each VBO layout, each shader program, and each
-    //    rotation axis gets exercised.
+    //    rotation axis gets exercised. The scene holds one entity per
+    //    polygon type (the hardcoded level), so swapping the selected
+    //    entity's mesh exercises every mesh without rebuilding the level.
     for (int frame = 0; frame < 5; ++frame) {
         for (const ShaderProgram *shader :
              {&demo->renderer.vertex_colour_shader,
@@ -241,16 +261,20 @@ static int run_selftest() {
               &demo->renderer.lit_shader, &demo->renderer.textured_shader}) {
             demo->renderer.current_shader = shader;
             for (auto polygon : polygons) {
-                demo->polygon.current_polygon = polygon;
+                // Point the selected entity at this polygon's mesh.
+                demo->scene.get(0).mesh = &mesh_data_for(polygon);
                 for (auto axis : axes) {
                     demo->camera.current_rotate_axis = axis;
                     demo->camera.current_rotate_angle += 0.3f;
-                    // Mutate the solid colour before each frame so the
-                    // solid-colour shader's uniform upload is exercised
-                    // with a changing value, not just the initial one
-                    // (rand_colour is a no-op for the vertex-colour
-                    // shader, which ignores the uniform).
-                    demo->polygon.rand_colour();
+                    // Mutate the selected entity's solid colour before
+                    // each frame so the solid-colour shader's uniform
+                    // upload is exercised with a changing value, not just
+                    // the initial one (the vertex-colour shader ignores
+                    // the uniform).
+                    Entity &selected = demo->scene.get(0);
+                    selected.solid_colour.x = Scene::random_float();
+                    selected.solid_colour.y = Scene::random_float();
+                    selected.solid_colour.z = Scene::random_float();
                     render_one_frame(demo.get());
 
                     if (glGetError() != GL_NO_ERROR) {
