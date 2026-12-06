@@ -79,8 +79,7 @@ splitting into an `engine` lib + `game` executable to make the seam explicit.
 
 ## Governance
 
-- Every phase boundary: update `AGENTS.md` (what + which commit), bump the
-  milestone version, and note the phase here.
+- Every phase boundary: bump the milestone version and note the phase here.
 - Dependency policy unchanged: pinned tarballs + `scripts/update_deps.py` +
   `check-deps` CI. New deps (e.g. a texture loader) follow the same rule.
 - Comment style and the "stale comments are bugs" rule apply to all new code.

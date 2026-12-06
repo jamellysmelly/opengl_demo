@@ -22,7 +22,3 @@ __pycache__/
 *.exe
 *.user
 .DS_Store
-
-# Personal agent handoff notes (never commit; see AGENTS.md header).
-HANDOFF.md
-AGENTS.md
