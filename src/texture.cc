@@ -20,17 +20,24 @@
 #include "texture.hh"
 
 void generate_sample_texture(uint8_t *pixels) {
-    // Checkerboard: a pixel is white or dark depending on the parity of
-    // its square coordinates. Rows run along +u (x), columns along +v (y);
-    // the first row written is UV v = 0, which is the texture's bottom row
-    // in GL's convention (glTexImage2D's first pixel is (0, 0)).
+    // Checkerboard: a pixel is light or dark depending on the parity of its
+    // square coordinates. Rows run along +u (x), columns along +v (y); the
+    // first row written is UV v = 0, which is the texture's bottom row in GL's
+    // convention (glTexImage2D's first pixel is (0, 0)).
+    //
+    // The two values are *soft* greys, not black-and-white: every shader mode
+    // is texture-aware, so a harsh checker multiplied by the entity's colour
+    // made the cubes read as noise (owner's visual-bug report, 2026-12-06).
+    // The contrast is kept low enough that the pattern reads as texture
+    // without fighting the entity's colour; the floor's grid is the pattern
+    // that should carry contrast, not the cubes'.
     const int square_pixels = sample_texture_size / sample_texture_squares;
     for (int row = 0; row < sample_texture_size; ++row) {
         for (int col = 0; col < sample_texture_size; ++col) {
             const int square_row = row / square_pixels;
             const int square_col = col / square_pixels;
-            const bool white = ((square_row + square_col) % 2) == 0;
-            const uint8_t value = white ? 255 : 40;
+            const bool light = ((square_row + square_col) % 2) == 0;
+            const uint8_t value = light ? 235 : 190;
 
             uint8_t *pixel =
                 pixels + (static_cast<size_t>(row) * sample_texture_size + col) * 4;
