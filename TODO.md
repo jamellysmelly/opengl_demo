@@ -40,6 +40,44 @@ is open — never a changelog.
   - **Reverses/absorbs:** the "Click-drag orbit camera" item below
     (superseded by this expanded entry — remove when done).
 
+  **In-flight state (2026-12-06, paused mid-slice-4 — owner priority
+  switch, not a problem):** decisions locked with the owner: **F1** toggles
+  FPS, **left-drag** orbits, camera rides the player, slice-by-slice
+  commits. Shipped: slice 1 camera reshape (`a9ea98f` — incl. the
+  `Camera::Mode` enum, `clamp_parameters()`, pitch ±89°, distance 1.5..9,
+  GUI yaw/pitch/distance/target sliders), slice 2 Platform mouse surface
+  (`ea00a8a` — per-cycle `MouseState`: motion/wheel/left-button edges +
+  `set_relative_mouse_mode()`), slice 3 orbit wiring (`29e845d` — drag +
+  wheel, `WantCaptureMouse` gate, auto-rotate suppressed while dragging),
+  plus the black-screen sign fix (`476a4d5` — see the regression note
+  below). **Uncommitted in the tree:** the rest of slice 4 —
+  `InputAction::ToggleViewMode` (F1) in input.{hh,cc}, Engine's
+  `update_camera_first_person()` / `toggle_view_mode()` /
+  `apply_wheel_zoom()` + `pointer_lock_held_` + `mouse_dragging_`
+  (engine.{hh,cc}), wired into `render_one_frame()`. It builds clean and
+  `--selftest` PASSED, but the FPS path is **not yet eyeballed**: next
+  session, run the demo, press F1, verify mouse-look + pointer lock +
+  ImGui stays clickable (the trickiest bit), check WASD-walks-towards-
+  the-crosshair, then commit slice 4 and do slice 5 (README controls,
+  TODO cleanup, AGENTS.md history). **Verified convention (throwaway glm
+  check, 2026-12-06):** the player must face `rotation_y = -camera.yaw`
+  to match the view direction (dot 1.0; the opposite sign gives 0.17) —
+  the uncommitted engine.cc already carries the corrected sign; don't
+  "simplify" it back.
+
+- **REGRESSION NOTE (fixed `476a4d5`, kept here as a lesson):** the
+  camera reshape committed a model-view sign error
+  (`T(target)·T(0,0,+distance)·R` puts the scene at view-space z = +4.5,
+  *behind* the -Z-looking camera → black screen). The selftest could not
+  catch it (pixel check = viewport + clear colour only). **The
+  framebuffer-dump probe is the tool for camera/render changes:**
+  `/tmp/opencode/scene_dump.cc` (build: link the demo's .cc.o files
+  except main.cc.o against `_deps/sdl3-build/libSDL3.a libglad.a
+  libimgui.a` + the GLX/OpenGL .so's; include paths: src, glm-src,
+  sdl3-src/include, imgui-src + imgui-src/backends, deps/glad/include).
+  If /tmp was cleared, recreate it from the pattern in AGENTS.md's
+  `a2bb60f` history entry.
+
 - **Game features (decided 2026-12-06):** small game-feel additions on top
   of the proving game. Design decisions settled with the owner; executed and
   removed from this file as each lands (lifecycle rule).
