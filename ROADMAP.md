@@ -27,20 +27,30 @@ physics (`d5b8391`) and asset hot-reload (`b7c148c`) — shipped 2026-12-06
 per-phase detail live in `git log` — this file is the plan going forward,
 not a changelog.
 
-## Phase 6 — engine/library split ← current (decided 2026-12-06)
+## Phase 6 — engine/library split (planned, not started)
+
+> **Current focus is game features, not this split.** The four game-feel
+> additions decided 2026-12-06 (rotating collectibles, textured grid floor,
+> click-drag orbit camera, full gamepad + unified bindings) are the active
+> work and are tracked — with their design decisions and in-flight state —
+> in `TODO.md`'s In-focus section, per the freshness rule. They are
+> feature-tier, so they do not get a ROADMAP section; this split stays the
+> next *structural* phase, to be picked up after the features land.
 
 Split the single `demo` executable into an `engine` static library plus a
 `game` executable: the platform/renderer/scene/camera/input/audio/ImGui
 layers move into the library, the main loop and the proving game become a
 thin executable on top.
 
-**Why this first.** Every earlier phase kept the demo running throughout,
+**Why this phase.** Every earlier phase kept the demo running throughout,
 so the seams were *designed* but never *proven*: today nothing stops a new
 line of game code from reaching into Renderer internals, because there is no
 build boundary. The split is the smallest change that makes the layering
 enforceable — the compiler becomes the referee, and every later feature has
 a clean place to land. It also matches the project's goal of being a
-template: `engine` is the reusable half.
+template: `engine` is the reusable half. The game features now in flight
+exercise those seams further; once they settle, the split locks the
+layering in.
 
 **Shape (proposal, to be refined when the work starts):**
 
