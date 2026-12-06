@@ -39,6 +39,25 @@ struct Material {
     glm::vec3 base_colour = glm::vec3(1.00f, 1.00f, 1.00f);
 };
 
+// A physics body: an entity's velocity, kept here (in the scene layer)
+// because it is per-entity simulation state that the physics step
+// (physics.hh) reads and writes. Entities carry one by value — no
+// ownership question, no lifetime to manage. Pure data: no GL, no Engine
+// knowledge.
+struct Body {
+    glm::vec3 velocity = glm::vec3(0.0f);
+
+    // True while the body rests on the ground (set by the physics step,
+    // consumed by the game's jump logic — a jump is only allowed from
+    // the ground).
+    bool grounded = false;
+
+    // True when this entity moves under physics control (the player in
+    // the proving game). Static entities (the collectibles) leave it
+    // false and are never stepped.
+    bool dynamic = false;
+};
+
 // One drawable object: a mesh to draw and where to put it. The mesh is a
 // pointer into the static tables in polygon.cc (they are shared, immutable
 // vertex data — the entity never owns or modifies one); the material is
@@ -77,6 +96,12 @@ struct Entity {
     // computed on demand. The Renderer multiplies it by the camera's
     // projection to get the per-entity MVP.
     glm::mat4 transform() const;
+
+    // The entity's physics body (see Body). Every entity carries one;
+    // only the moving ones set dynamic = true and get stepped (the
+    // collectibles sit at rest and are never touched by the physics
+    // step).
+    Body body{};
 };
 
 // The scene: a flat list of entities and the hardcoded level that fills

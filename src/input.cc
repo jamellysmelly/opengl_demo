@@ -32,7 +32,7 @@ void Input::update() {
             "Input::update: SDL_GetKeyboardState returned null (SDL not "
             "initialized?)");
     }
-    for (int i = 0; i <= static_cast<int>(InputAction::Restart); ++i) {
+    for (int i = 0; i <= static_cast<int>(InputAction::Jump); ++i) {
         // An action is down while *any* of its bound keys is held.
         bool down = false;
         for (SDL_Scancode key : keys[i]) {

@@ -242,6 +242,68 @@ static int run_selftest() {
                      "movement, pickup, win state)\n";
     }
 
+    // 1c-bis. The toy physics layer, driven directly (pure logic, no
+    //     input or rendering): one scripted fall verifies gravity pulls
+    //     the player down and the ground clamp stops it at the ground
+    //     height, and one scripted jump verifies the upward velocity
+    //     lifts the player off the ground and gravity brings it back.
+    {
+        demo->game.start(demo->scene);
+        Entity &player = demo->scene.get(0);
+        const PhysicsWorld world{}; // the step's defaults: gravity -20, ground 0, bound 4
+
+        // Start the player in the air with no velocity: one step must
+        // move it down (gravity), and enough steps must land it exactly
+        // on the ground with the velocity zeroed.
+        player.translation.y = 2.0f;
+        player.body.velocity = glm::vec3(0.0f);
+        physics_step(player, world, glm::vec3(0.0f), false, 0.0f,
+                     fixed_timestep_s);
+        if (player.translation.y >= 2.0f) {
+            std::cerr << "[selftest] physics: gravity did not pull the "
+                         "player down (y = "
+                      << player.translation.y << ")\n";
+            return 1;
+        }
+        for (int i = 0; i < 120 && player.translation.y > world.ground_y;
+             ++i) {
+            physics_step(player, world, glm::vec3(0.0f), false, 0.0f,
+                         fixed_timestep_s);
+        }
+        if (player.translation.y != world.ground_y ||
+            player.body.velocity.y != 0.0f || !player.body.grounded) {
+            std::cerr << "[selftest] physics: the ground clamp failed (y = "
+                      << player.translation.y << ", vy = "
+                      << player.body.velocity.y << ", grounded = "
+                      << player.body.grounded << ")\n";
+            return 1;
+        }
+
+        // A jump from the ground must lift the player; gravity must then
+        // bring it back down to the ground within the same step budget.
+        physics_step(player, world, glm::vec3(0.0f), true, Game::jump_speed,
+                     fixed_timestep_s);
+        if (player.translation.y <= world.ground_y) {
+            std::cerr << "[selftest] physics: the jump did not lift the "
+                         "player (y = "
+                      << player.translation.y << ")\n";
+            return 1;
+        }
+        for (int i = 0; i < 120 && player.translation.y > world.ground_y;
+             ++i) {
+            physics_step(player, world, glm::vec3(0.0f), false, 0.0f,
+                         fixed_timestep_s);
+        }
+        if (player.translation.y != world.ground_y || !player.body.grounded) {
+            std::cerr << "[selftest] physics: the player did not land back "
+                         "on the ground (y = "
+                      << player.translation.y << ")\n";
+            return 1;
+        }
+        std::cout << "[selftest] physics check passed (gravity, ground "
+                     "clamp, jump)\n";
+    }
+
     // 1d. The demo level is the selftest's render fixture: rebuild it so
     //     the polygon/shader sweep below exercises the still-life scene
     //     it was written for (and build_demo_level() stays covered).

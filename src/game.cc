@@ -20,12 +20,17 @@
 
 #include "game.hh"
 
-#include <algorithm> // std::clamp
-
 void Game::start(Scene &scene) {
     scene.build_game_level();
     this->collected_ = 0;
     this->win_played_ = false;
+
+    // The player's physics body is rebuilt with the level: the player
+    // starts on the ground, at rest, and dynamic (the collectibles are
+    // static and never stepped — see physics.hh).
+    Entity &player = scene.get(0);
+    player.body = Body{};
+    player.body.dynamic = true;
 }
 
 void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
@@ -41,36 +46,31 @@ void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
     }
 
     // A won game is over: the player stops, the win message stays up, and
-    // only R does anything. (Checked before movement so the win frame is
-    // the last one that moved.)
+    // only R does anything. (Checked before the physics step so the win
+    // frame is the last one that moved.)
     if (this->won()) {
         return;
     }
 
-    // Move the player (entity 0 — the convention build_game_level()
-    // establishes) along the normalized input direction.
-    glm::vec3 direction = input.move_direction();
+    // The player (entity 0 — the convention build_game_level()
+    // establishes): the input becomes a horizontal move (normalized
+    // direction scaled by speed and dt) and a jump request; the physics
+    // step decides where the entity actually ends up (gravity, ground,
+    // walls — see physics.hh).
     Entity &player = scene.get(0);
-    player.translation += direction * player_speed * dt;
+    glm::vec3 move = input.move_direction() * player_speed * dt;
+    physics_step(player, this->world_, move, input.down(InputAction::Jump),
+                 jump_speed, dt);
 
-    // Clamp to the arena (a box bound, not a bounce — the simplest correct
-    // boundary; see game.hh).
-    player.translation.x = std::clamp(player.translation.x, -arena_bound,
-                                      arena_bound);
-    player.translation.z = std::clamp(player.translation.z, -arena_bound,
-                                      arena_bound);
-
-    // Pickup: a collectible within pickup_distance of the player (XZ
-    // plane) is collected and *removed* from the scene (erase shifts the
-    // tail down, so the scan below re-checks the same index after a
-    // removal — the next collectible slid into it). The player is always
-    // entity 0 and never removed, so its index is stable.
-    const glm::vec3 player_position = player.translation;
+    // Pickup: a collectible whose sphere overlaps the player's is
+    // collected and *removed* from the scene (erase shifts the tail down,
+    // so the scan below re-checks the same index after a removal — the
+    // next collectible slid into it). The player is always entity 0 and
+    // never removed, so its index is stable.
     for (size_t i = 1; i < scene.size(); /* no ++: a removal shifts */) {
         const Entity &collectible = scene.get(i);
-        glm::vec3 offset = collectible.translation - player_position;
-        offset.y = 0.0f; // the game is flat; ignore any y drift
-        if (glm::length(offset) <= pickup_distance) {
+        if (entities_overlap(player, pickup_radius, collectible,
+                             collectible.scale * 0.5f)) {
             ++this->collected_;
             scene.remove(i);
             // The pickup blip (Phase 5 PoC). Stays inside the removal

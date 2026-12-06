@@ -22,6 +22,7 @@
 #include "audio.hh"
 #include "entity.hh"
 #include "input.hh"
+#include "physics.hh"
 
 // The proving game (Phase 4): the smallest thing that exercises the whole
 // engine — input, fixed-timestep update, scene mutation, rendering — in
@@ -30,50 +31,52 @@
 // actions; walking near a collectible (scene entity 1..count) removes it
 // and increments the counter; collecting them all wins; R restarts.
 //
+// The player's motion is the toy physics layer's job (physics.hh): the
+// game decides *what* the input means (a horizontal move, a jump) and the
+// physics step decides where the entity ends up (gravity, ground, walls).
+//
 // Pure logic: it reads the Scene and the Input and mutates the Scene —
 // no GL, no SDL events, no Engine knowledge. The Engine calls update()
-// once per fixed timestep with the Input already sampled. Pickup is a
-// plain XZ-distance check, not an AABB/physics system (that is a Phase 6
-// candidate; a sphere test is all this game needs and keeps the game
-// explainable in one screen).
+// once per fixed timestep with the Input already sampled.
 
 class Game {
   public:
-    // The player's movement speed in world units per second (the fixed
+    // The player's horizontal speed in world units per second (the fixed
     // timestep scales it). Fast enough to cross the level in a few
     // seconds; slow enough to steer.
     static constexpr float player_speed = 4.0f;
 
-    // The pickup distance: the player collects a collectible when its
-    // centre comes within this many world units (XZ plane — the game is
-    // flat, both sit at y = 0). Roughly the sum of the two radii (the
-    // player cube is ~0.5, the collectible square ~0.2).
-    static constexpr float pickup_distance = 0.7f;
+    // The upward velocity a jump sets (world units per second). With the
+    // world's gravity this gives a roughly one-unit-high hop — enough to
+    // feel like a jump, small enough to stay readable.
+    static constexpr float jump_speed = 7.0f;
 
-    // The arena bound: the player cannot leave the box |x|,|z| <= arena.
-    // Clamped, not bounced — the simplest correct boundary.
-    static constexpr float arena_bound = 4.0f;
+    // The player's pickup sphere radius (the collectible's is half its
+    // size, ~0.2): the sum is the old flat pickup distance, so the pickup
+    // feel is unchanged.
+    static constexpr float pickup_radius = 0.5f;
 
     // Number of collectibles in the game level (must match
     // Scene::build_game_level()).
     static constexpr int collectible_count = 6;
 
     // (Re)starts the game against the given scene: rebuilds the game
-    // level, resets the counter and state. The Engine calls this at
-    // startup (the default scene); R calls it mid-run.
+    // level, resets the counter, state, and the player's physics body.
+    // The Engine calls this at startup (the default scene); R calls it
+    // mid-run.
     void start(Scene &scene);
 
-    // One fixed update step: reads the input (movement, restart), moves
-    // the player, checks for pickups, and updates the win state. `dt` is
-    // the fixed timestep in seconds. The scene's previous-translation
-    // snapshot is taken here (start of the step), so the render can blend
-    // towards the post-update positions. Collected collectibles are
-    // *removed* from the scene (Scene::remove), so the entity indices
-    // shift — the Game tracks the player by the convention that it is
-    // always entity 0 and never removes it. Sounds are played through the
-    // given Audio (pickup per collectible, win on the last one); the
-    // Audio is a parameter, not a member, keeping the Game pure logic
-    // (same shape as the Scene and Input parameters).
+    // One fixed update step: reads the input (movement, jump, restart),
+    // steps the player's physics, checks for pickups, and updates the win
+    // state. `dt` is the fixed timestep in seconds. The scene's
+    // previous-translation snapshot is taken here (start of the step), so
+    // the render can blend towards the post-update positions. Collected
+    // collectibles are *removed* from the scene (Scene::remove), so the
+    // entity indices shift — the Game tracks the player by the convention
+    // that it is always entity 0 and never removes it. Sounds are played
+    // through the given Audio (pickup per collectible, win on the last
+    // one); the Audio is a parameter, not a member, keeping the Game pure
+    // logic (same shape as the Scene and Input parameters).
     void update(Scene &scene, const Input &input, Audio &audio, float dt);
 
     // The collectibles collected so far (the GUI's readout).
@@ -91,4 +94,8 @@ class Game {
     // transition into the win state, not every step while won). Reset by
     // start().
     bool win_played_ = false;
+
+    // The physics world constants (see physics.hh). Defaults match the
+    // arena the game level is built in.
+    PhysicsWorld world_{};
 };
