@@ -40,8 +40,9 @@ is open — never a changelog.
   - **Reverses/absorbs:** the "Click-drag orbit camera" item below
     (superseded by this expanded entry — remove when done).
 
-  **In-flight state (2026-12-06, slices 1–4 shipped — slice 5 + the
-  eyeball check remain):** decisions locked with the owner: **F1** toggles
+  **In-flight state (2026-12-06, slices 1–5 shipped — owner's
+  interactive check + a visual-bug discussion remain):** decisions locked
+  with the owner: **F1** toggles
   FPS, **left-drag** orbits, camera rides the player, slice-by-slice
   commits. Shipped: slice 1 camera reshape (`a9ea98f` — incl. the
   `Camera::Mode` enum, `clamp_parameters()`, pitch ±89°, distance 1.5..9,
@@ -62,18 +63,40 @@ is open — never a changelog.
   expression places the eye at `R^-1*((0,0,distance) - target)`, so the
   fix solves for the target instead — `target = (0,0,distance) - R*eye`,
   eye at the head + lift, pulled back by `distance - distance_min`;
-  distance_min = eye at the head, larger = chase view). **Remaining:**
-  the owner's *interactive* check — run the demo, press F1, move the
-  mouse (pointer lock + mouse-look), click a GUI window (ImGui must stay
-  clickable — the lock releases on `WantCaptureMouse`), walk WASD, wheel
-  out to the chase view. Everything verifiable headlessly has been
-  (framebuffer probe: first-person + chase views render correctly, facing
-  dot 1.0, toggle hand-off state correct; lock probe: SDL relative mode
-  engages). **Verified convention (throwaway glm check, 2026-12-06):**
+  distance_min = eye at the head, larger = chase view), slice 5 docs
+   (`6af9453` — README controls, stale-comment fixes) and **camera-relative
+   movement** (`5c4db3a` — owner request from the 12-04 video: WASD was
+   scene-fixed; the Engine now passes `camera.yaw` into `Game::update()`
+   and the Game rotates the input direction by `Ry(-yaw)` before the
+   physics step — same convention as the facing sign; verified
+   numerically, dot 1.0 at every yaw tested, opposite sign gives 0.17 —
+   don't flip it back; Input and Camera stay pure). The owner ran the
+   demo on GNOME successfully (the Xwayland-cookie fix, dotfiles
+   `20d8287` — see AGENTS.md gotchas) and the 12-04 video shows orbit +
+   FPS both working. **Remaining:** (a) the owner's *interactive*
+   feel-check — F1 toggle, mouse-look, GUI clickability, WASD-now-
+   camera-relative in both modes, wheel chase view; (b) **visual-bug
+   discussion (owner: "lets fix some of the visual bugs — discuss")** —
+   candidates spotted in the 12-04 video, undecided, discuss with the
+   owner before doing any: the checkerboard on the *cubes* is very loud
+   (the textured shader is the default and every entity samples the
+   checkerboard × base colour — the floor grid reads well but the cubes
+   are noise; options: a per-entity UV scale, a plain-colour path for
+   cubes, fewer checker squares); the top face of the player cube shows
+   a striped pattern in some frames (checker + NEAREST at a shallow
+   angle); the floor grid lines alias badly at distance (NEAREST, no
+   mipmaps — mipmaps or LINEAR filtering would help); the black sky is
+   flat (a gradient or fog would ground the scene). Everything
+   verifiable headlessly has been done (framebuffer probe: first-person +
+   chase views render correctly, facing dot 1.0, toggle hand-off state
+   correct; lock probe: SDL relative mode engages). **Verified
+   convention (throwaway glm check, 2026-12-06):**
   the player must face `rotation_y = -camera.yaw` to match the view
   direction (dot 1.0; the opposite sign gives 0.36) — engine.cc carries
   the corrected sign; don't "simplify" it back. When the interactive
-  check passes: remove this entry (feature done), update AGENTS.md.
+  check passes and the visual-bug discussion is settled (fixes done or
+  explicitly deferred): remove this entry (feature done), update
+  AGENTS.md.
 
 - **REGRESSION NOTE (fixed `476a4d5`, kept here as a lesson):** the
   camera reshape committed a model-view sign error
