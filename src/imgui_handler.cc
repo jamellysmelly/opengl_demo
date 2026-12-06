@@ -147,8 +147,10 @@ void ImGuiHandler::present_colour_window(const SceneView &scene) {
 
     // Edit the background colour. ImGui's colour edits work on raw float
     // arrays, so cast the first three floats of the glm::vec4 (x, y, z;
-    // the w is left untouched).
-    ImGui::ColorEdit3("background colour", (float *)&this->background_colour);
+    // the w is left untouched). It tints the sky's horizon (see
+    // Renderer::begin_frame()), so the label says what it drives.
+    ImGui::ColorEdit3("background / horizon colour",
+                      (float *)&this->background_colour);
 
     // Lighting controls (the lit shader; the other shaders ignore the
     // light uniforms, so editing them is harmless there). The light

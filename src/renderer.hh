@@ -38,10 +38,14 @@ class Renderer {
     // The shader programs the demo renders with, and the one currently
     // in use. current_shader is a raw pointer into these members, valid for
     // the Renderer's lifetime; callers check loaded() before use.
+    //
+    // sky_shader is the sky pass (drawn by begin_frame() before the scene);
+    // it is never current_shader — it is not a scene shader.
     ShaderProgram vertex_colour_shader;
     ShaderProgram solid_colour_shader;
     ShaderProgram lit_shader;
     ShaderProgram textured_shader;
+    ShaderProgram sky_shader;
     const ShaderProgram *current_shader = nullptr;
 
     // Re-reads every shader file from disk and recompiles the programs
@@ -76,8 +80,11 @@ class Renderer {
     Renderer(const Renderer &) = delete;
     Renderer &operator=(const Renderer &) = delete;
 
-    // Clears the colour and depth buffers to the given background colour
-    // (0..1 floats; w is the alpha).
+    // Clears the colour and depth buffers to the given background colour,
+    // then draws the sky gradient over it (the background colour tints the
+    // horizon; see the .cc). The sky replaces the flat-clear look the demo
+    // had before; with a failed sky compile the frame falls back to the
+    // plain clear colour.
     void begin_frame(const glm::vec4 &background_colour);
 
     // The lighting the lit shader shades with (the GUI edits these; the
@@ -137,6 +144,18 @@ class Renderer {
     // The vertex array and buffer objects the meshes draw from.
     uint32_t vao_ = 0;
     uint32_t vbo_ = 0;
+
+    // The sky pass's own VAO/VBO: one static full-screen triangle uploaded
+    // once in init() (see the .cc). Separate from the mesh VAO because the
+    // sky draws before every scene draw.
+    uint32_t sky_vao_ = 0;
+    uint32_t sky_vbo_ = 0;
+
+    // The sky's zenith colour (fixed deep blue; the horizon comes from the
+    // caller's background colour — see begin_frame()). No in-class glm
+    // initialiser: glm constructors are not constant expressions (same rule
+    // as the Camera's matrices), so this is set in init() instead.
+    glm::vec3 sky_zenith_colour = glm::vec3(0.0f, 0.0f, 0.0f);
 
     // The sample texture (procedural checkerboard), uploaded once by
     // init_sample_texture() and sampled by the textured shader from unit 0.

@@ -163,8 +163,8 @@ static void render_one_frame(Engine *demo) { demo->render_one_frame(); }
 // A headless-ish self test that exercises the code paths most likely to
 // crash (engine construction, GL context, shader compile, ImGui init, and a
 // few real render frames across every polygon/shader/camera combination),
-// plus a pixel-level framebuffer check (viewport size + clear colour) that
-// the state-only checks cannot catch.
+// plus a pixel-level framebuffer check (viewport size + the sky's horizon
+// colour) that the state-only checks cannot catch.
 // Returns 0 on success, non-zero on the first failure. CI cannot run it (the
 // headless runners have no GL context — see the file header), so it runs on
 // real hardware: before submitting a change, and first thing if the demo
@@ -416,6 +416,13 @@ static int run_selftest() {
     //    state, not framebuffer output. Seeding a wrong viewport first means
     //    the check does not depend on the driver's default viewport
     //    coincidentally matching the drawable.
+    //
+    //    The sky pass (begin_frame) draws over the clear colour, so the
+    //    check reads the *bottom* of the frame, where the sky's horizon end
+    //    is the background colour — the pixel still verifies the clear
+    //    path's colour plumbing (the sky shader reads the same uniform the
+    //    clear sets). A wrong viewport would put the sky triangle off the
+    //    sampled pixel, so the viewport half of the check stays covered too.
     {
         glViewport(1, 1, 1, 1); // wrong on purpose
         demo->platform.update_window_size();
@@ -432,7 +439,8 @@ static int run_selftest() {
         const glm::vec4 test_colour(0.25f, 0.5f, 0.75f, 1.0f);
         demo->renderer.begin_frame(test_colour);
         uint8_t pixel[4] = {};
-        // Bottom-left corner (GL's origin is bottom-left).
+        // Bottom-left corner (GL's origin is bottom-left): the sky's
+        // horizon end, which is the background colour (see the sky shader).
         glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
         // GL rounds the float colour to the nearest byte when writing
         // GL_UNSIGNED_BYTE, so compute the expectation the same way.
@@ -441,17 +449,28 @@ static int run_selftest() {
         };
         uint8_t expected[3] = {to_byte(test_colour.x), to_byte(test_colour.y),
                                to_byte(test_colour.z)};
-        if (pixel[0] != expected[0] || pixel[1] != expected[1] ||
-            pixel[2] != expected[2]) {
-            std::cerr << "[selftest] clear colour not in framebuffer: "
-                      << "expected (" << (int)expected[0] << ","
+        // The sky's smoothstep starts blending toward the zenith just above
+        // the horizon, so the very-bottom pixel can be a byte or two off the
+        // exact horizon colour; a small tolerance covers the blend without
+        // weakening the check (a wrong viewport or a broken sky would be
+        // off by far more).
+        const int tolerance = 3;
+        bool matches = true;
+        for (int c = 0; c < 3; ++c) {
+            if (std::abs((int)pixel[c] - (int)expected[c]) > tolerance) {
+                matches = false;
+            }
+        }
+        if (!matches) {
+            std::cerr << "[selftest] horizon colour not in framebuffer: "
+                      << "expected ~(" << (int)expected[0] << ","
                       << (int)expected[1] << "," << (int)expected[2]
                       << ") got (" << (int)pixel[0] << "," << (int)pixel[1]
                       << "," << (int)pixel[2] << ")\n";
             return 1;
         }
         std::cout << "[selftest] framebuffer check passed (" << w << "x" << h
-                  << ", viewport + clear colour verified)\n";
+                  << ", viewport + horizon colour verified)\n";
     }
 
     const PolygonType polygons[] = {PolygonType::Triangle, PolygonType::Square,

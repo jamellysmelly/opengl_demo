@@ -45,13 +45,63 @@ void Renderer::init() {
             ", GL error " + std::to_string(gen_error) + ")");
     }
 
+    // The sky pass has its own VAO/VBO: one static full-screen triangle,
+    // uploaded once here (clip-space positions + screen-Y per vertex). It is
+    // separate from the mesh VAO because the sky is drawn every frame before
+    // any mesh, and sharing the mesh's upload cache would fight it.
+    glGenVertexArrays(1, &this->sky_vao_);
+    glGenBuffers(1, &this->sky_vbo_);
+    uint32_t sky_gen_error = glGetError();
+    if (this->sky_vao_ == 0 || this->sky_vbo_ == 0 ||
+        sky_gen_error != GL_NO_ERROR) {
+        throw std::runtime_error(
+            "glGenVertexArrays/glGenBuffers failed for the sky (driver "
+            "returned id " +
+            std::to_string(this->sky_vao_) + "/" + std::to_string(this->sky_vbo_) +
+            ", GL error " + std::to_string(sky_gen_error) + ")");
+    }
+    glBindVertexArray(this->sky_vao_);
+    glBindBuffer(GL_ARRAY_BUFFER, this->sky_vbo_);
+    // A triangle big enough to cover the viewport with three vertices: the
+    // classic oversized screen-space triangle (the viewport is clipped to
+    // the framebuffer anyway). Each vertex carries its screen-Y (-1 bottom,
+    // +1 top) as the gradient parameter.
+    constexpr float sky_vertices[] = {
+        -1.0f, -1.0f, -1.0f, // bottom-left, screen-Y -1
+         3.0f, -1.0f, -1.0f, // bottom-right (off-screen), screen-Y -1
+        -1.0f,  3.0f,  1.0f, // top-left (off-screen), screen-Y +1
+    };
+    glBufferData(GL_ARRAY_BUFFER, sizeof(sky_vertices), sky_vertices,
+                 GL_STATIC_DRAW);
+    // Attribute 0: clip-space position (vec2), stride 12, offset 0.
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                          (void *)0);
+    glEnableVertexAttribArray(0);
+    // Attribute 1: screen-Y (float), stride 12, offset 8.
+    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                          (void *)(2 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindVertexArray(0);
+    ShaderProgram::log_gl_error("sky buffer upload");
+
     // Compile and link the shader programs from their files on disk (the
     // shaders/ directory; see shaders.hh for the resolution order), then
     // default to the textured one: the game level's floor is a grid texture
     // (see Scene::build_game_level()), and the vertex-colour path draws it
     // as a flat gradient — the grid only reads under the textured shader.
+    //
+    // The sky program is part of the same all-or-nothing reload as the scene
+    // programs: a failed reload keeps the running set (including the sky)
+    // intact, same contract as the scene shaders.
     this->reload_shaders();
     this->current_shader = &this->textured_shader;
+
+    // The sky's zenith: a fixed deep blue (the horizon end comes from the
+    // GUI's background colour — see begin_frame()). Set in init() because
+    // glm constructors are not constant expressions (no in-class initialiser
+    // — the Camera's matrices follow the same rule).
+    this->sky_zenith_colour = glm::vec3(0.10f, 0.16f, 0.35f);
 
     // Generate the procedural textures (the checkerboard sample and the
     // floor grid — see texture.hh) and upload them once. The textured
@@ -84,6 +134,8 @@ void Renderer::reload_shaders() {
         ShaderProgram textured(
             "textured", load_shader_file("textured.vert"),
             load_shader_file("textured.frag"));
+        ShaderProgram sky("sky", load_shader_file("sky.vert"),
+                          load_shader_file("sky.frag"));
 
         // Every program compiled: swap them in (the move assignment
         // deletes the old GL programs and the stale uniform-location
@@ -92,6 +144,7 @@ void Renderer::reload_shaders() {
         this->solid_colour_shader = std::move(solid_colour);
         this->lit_shader = std::move(lit);
         this->textured_shader = std::move(textured);
+        this->sky_shader = std::move(sky);
     } catch (const std::exception &e) {
         this->last_reload_error_ = e.what();
         std::cerr << "Renderer::reload_shaders: " << e.what() << "\n";
@@ -109,6 +162,14 @@ Renderer::~Renderer() {
         glDeleteBuffers(1, &this->vbo_);
         this->vbo_ = 0;
     }
+    if (this->sky_vao_ != 0) {
+        glDeleteVertexArrays(1, &this->sky_vao_);
+        this->sky_vao_ = 0;
+    }
+    if (this->sky_vbo_ != 0) {
+        glDeleteBuffers(1, &this->sky_vbo_);
+        this->sky_vbo_ = 0;
+    }
     if (this->sample_texture_ != 0) {
         glDeleteTextures(1, &this->sample_texture_);
         this->sample_texture_ = 0;
@@ -120,9 +181,33 @@ Renderer::~Renderer() {
 }
 
 void Renderer::begin_frame(const glm::vec4 &background_colour) {
+    // Clear to the background colour first: the sky pass overwrites every
+    // pixel, but the clear keeps the depth buffer's companion state honest
+    // and gives any future skip-a-sky path a sane backdrop.
     glClearColor(background_colour.x, background_colour.y, background_colour.z,
                  background_colour.w);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    // The sky: a full-screen gradient (horizon -> zenith) drawn *before* the
+    // scene, replacing the flat clear colour that made the world feel like it
+    // floated in a void (owner's visual-bug report, 2026-12-06). Screen
+    // space, so no camera matrices; depth test off and drawn at the far
+    // plane, so the scene always covers it.
+    if (this->sky_shader.loaded() && this->sky_vao_ != 0) {
+        glDisable(GL_DEPTH_TEST);
+        glBindVertexArray(this->sky_vao_);
+        glUseProgram(this->sky_shader.id());
+        glUniform3f(this->sky_shader.uniform_location("horizon_colour"),
+                    background_colour.x, background_colour.y,
+                    background_colour.z);
+        glUniform3f(this->sky_shader.uniform_location("zenith_colour"),
+                    sky_zenith_colour.x, sky_zenith_colour.y,
+                    sky_zenith_colour.z);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindVertexArray(0);
+        glEnable(GL_DEPTH_TEST);
+        ShaderProgram::log_gl_error("sky draw");
+    }
 }
 
 void Renderer::draw_scene(const Scene &scene, const glm::mat4 &camera_matrix,
