@@ -60,16 +60,21 @@ constexpr float square_vertices[66] = {
 // floor. The floor entity scales the unit quad (positions ±0.5) up to the
 // arena size; scale affects positions, not these UVs, so the cell count is
 // fixed here. See Scene::build_game_level() for the floor entity.
+//
+// The vertex colours are white: every mode is texture-aware now, and the
+// floor's identity is its grid texture — white lets the texture (and the
+// entity's solid_colour / base_colour tints) show through unmodified
+// instead of painting a gradient over it.
 constexpr int plane_uv_repeats = 8; // one grid cell per world unit
 constexpr float plane_vertices[66] = {
     // north-west, south-east, north-east
-     -0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
-      0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  8.0f,  8.0f,
-      0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  1.0f,  8.0f,  0.0f,
+     -0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  1.0f,  0.0f,  0.0f,
+      0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  1.0f,  8.0f,  8.0f,
+      0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  1.0f,  8.0f,  0.0f,
     // north-west, south-west, south-east
-     -0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
-     -0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  0.0f,  8.0f,
-      0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,  8.0f,  8.0f,
+     -0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  1.0f,  0.0f,  0.0f,
+     -0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  1.0f,  0.0f,  8.0f,
+      0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  1.0f,  8.0f,  8.0f,
 };
 
 // The cube as 12 triangles (2 per face; position, normal, colour, UV per

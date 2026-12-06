@@ -32,11 +32,12 @@
 // polygon.hh: no GL, no Engine knowledge — the Renderer draws what a
 // Scene contains.
 
-// The scene's material: what the textured shader multiplies its sampled
-// texture by. Each entity carries its own, so entities can differ without
-// touching the Renderer. The base colour is edited from the GUI; the
-// texture is one of the Renderer's procedural textures (Checkerboard or
-// Grid — see texture.hh), picked per entity.
+// The scene's material: the entity's texture and the textured shader's
+// base colour. Each entity carries its own, so entities can differ without
+// touching the Renderer. The texture is sampled by *every* shader mode (all
+// modes are texture-aware); the base_colour is the textured shader's colour
+// source. The texture is one of the Renderer's procedural textures
+// (Checkerboard or Grid — see texture.hh), picked per entity.
 struct Material {
     glm::vec3 base_colour = glm::vec3(1.00f, 1.00f, 1.00f);
     TextureKind texture = TextureKind::Checkerboard;
@@ -86,7 +87,8 @@ struct Entity {
     // this scale. The Scene::interpolate() pass keeps the two in sync.
     glm::vec3 previous_translation = glm::vec3(0.0f);
 
-    // The entity's material (the textured shader's base colour).
+    // The entity's material (its texture and the textured shader's base
+    // colour).
     Material material{};
 
     // The entity's solid colour (the solid-colour shader's uniform), in

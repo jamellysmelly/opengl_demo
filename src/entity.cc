@@ -170,6 +170,10 @@ void Scene::build_game_level() {
     floor.scale = 8.0f;
     floor.material.texture = TextureKind::Grid;
     floor.material.base_colour = glm::vec3(0.75f, 0.80f, 0.90f);
+    // Light on purpose: every mode is texture-aware, and Solid/Vertex modes
+    // take their colour from solid_colour / the (white) vertex colours —
+    // the default red would tint the whole grid red.
+    floor.solid_colour = glm::vec4(0.75f, 0.80f, 0.90f, 1.0f);
     this->add(floor);
 
     // A ring of collectibles at a radius of 3 units: small gold cubes in a

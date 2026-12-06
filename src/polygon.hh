@@ -31,8 +31,8 @@ enum class PolygonType { Triangle = 0, Square = 1, Cube = 2, Plane = 3 };
 // All vertices are interleaved as 3 position floats + 3 normal floats +
 // 3 colour floats + 2 UV floats (stride of 44 bytes; position offset 0,
 // normal offset 12, colour offset 24, UV offset 36). The normal feeds the
-// lit shader and the UV the textured shader; the other shaders ignore the
-// extra attributes (an unused attribute is harmless).
+// lit shader and the UV every fragment shader samples (all modes are
+// texture-aware; see the shaders/ files).
 struct MeshData {
     const float *vertices = nullptr;
     uint32_t vertex_count = 0;

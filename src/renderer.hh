@@ -90,16 +90,17 @@ class Renderer {
         glm::vec3 ambient = glm::vec3(0.1f, 0.1f, 0.1f);
     };
 
-    // Draws every entity in the scene with the current shader program.
+// Draws every entity in the scene with the current shader program.
     // For each entity: the MVP is the camera's projection times its
     // model-view times the entity's transform (so the camera moves the
     // whole view and each entity places itself within it), and the
     // entity's own material and colours are uploaded for the shaders that
-    // read them. The lit shader additionally gets the normal matrix
-    // (inverse-transpose of the entity's model-view 3x3 — correct for any
-    // transform, scale included). Throws std::runtime_error if no shader
-    // program is loaded (checked before any GL state is touched, so a
-    // failed draw never leaves half-set state).
+    // read them. Every mode is texture-aware (the entity's texture is
+    // bound for all of them); the lit shader additionally gets the normal
+    // matrix (inverse-transpose of the entity's model-view 3x3 — correct
+    // for any transform, scale included). Throws std::runtime_error if no
+    // shader program is loaded (checked before any GL state is touched, so
+    // a failed draw never leaves half-set state).
     //
     // camera_matrix is the camera's projection * model-view (the MVP
     // without the entity transform); camera_model_view is the same
@@ -115,11 +116,12 @@ class Renderer {
   private:
     // Draws one mesh with the current shader program: uploads it to the VBO
     // when the mesh changed since the last upload, binds the VAO, and issues
-    // the draw. The MVP and the per-entity model-view (for the lit shader's
-    // normal matrix) are passed per call, along with the entity's own
-    // colours and the texture its material samples (the textured shader
-    // binds the matching procedural texture); the light uniforms come from
-    // the Lighting the scene draw was given. Called once per entity by
+    // the draw. Every mode is texture-aware: the entity's texture (its
+    // material's TextureKind) is bound for all of them, and the mode
+    // decides the colour source it is multiplied by. The MVP and the
+    // per-entity model-view (for the lit shader's normal matrix) are passed
+    // per call, along with the entity's own colours; the light uniforms come
+    // from the Lighting the scene draw was given. Called once per entity by
     // draw_scene().
     void draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
                    const glm::mat4 &model_view, const glm::vec4 &solid_colour,

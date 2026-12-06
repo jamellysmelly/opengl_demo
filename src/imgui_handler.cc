@@ -190,8 +190,8 @@ void ImGuiHandler::present_colour_window(const SceneView &scene) {
                     (int)(selected.solid_colour.y * 255.f),
                     (int)(selected.solid_colour.z * 255.f));
     }
-    // The material's base colour only makes sense for the textured shader
-    // (it multiplies the sampled texture by it).
+    // The textured shader's mode colours (the other modes take theirs from
+    // solid_colour / the mesh's vertex colours, which the shader ignores).
     if (this->renderer_->current_shader ==
         &this->renderer_->textured_shader) {
         ImGui::ColorEdit3("material base colour",

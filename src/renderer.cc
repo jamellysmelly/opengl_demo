@@ -187,11 +187,10 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)0);
         glEnableVertexAttribArray(0);
-        // Attribute 1: normal (3 floats), stride 44, offset 12. The
-        // unlit, untextured shaders don't declare this attribute; an
-        // enabled array no active program reads is harmless (GL only
-        // fetches what a program uses), so one upload layout serves every
-        // shader.
+        // Attribute 1: normal (3 floats), stride 44, offset 12. Only the
+        // lit shader declares it; an enabled array no active program reads
+        // is harmless (GL only fetches what a program uses), so one upload
+        // layout serves every shader.
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)(3 * sizeof(float)));
         glEnableVertexAttribArray(1);
@@ -199,8 +198,8 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)(6 * sizeof(float)));
         glEnableVertexAttribArray(2);
-        // Attribute 3: UV (2 floats), stride 44, offset 36. Only the
-        // textured shader declares it.
+        // Attribute 3: UV (2 floats), stride 44, offset 36. Every shader
+        // declares it now (all modes are texture-aware).
         glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)(9 * sizeof(float)));
         glEnableVertexAttribArray(3);
@@ -214,6 +213,19 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
     glUniformMatrix4fv(ShaderProgram::static_uniform_location(
                            this->current_shader->id(), "MVP"),
                        1, GL_FALSE, glm::value_ptr(mvp));
+
+    // Every shader mode is texture-aware: bind the entity's texture and
+    // point the sampler at unit 0 for all of them (the floor's grid reads
+    // in every mode; the mode decides the colour source the texture is
+    // multiplied by — see the fragment shaders).
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D,
+                 texture == TextureKind::Grid ? this->grid_texture_
+                                              : this->sample_texture_);
+    glUniform1i(ShaderProgram::static_uniform_location(
+                    this->current_shader->id(), "texture_unit"),
+                0);
+
     if (this->current_shader == &this->solid_colour_shader) {
         int32_t colour_index =
             this->solid_colour_shader.uniform_location("solid_colour");
@@ -243,14 +255,8 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
                     lighting.ambient.x, lighting.ambient.y,
                     lighting.ambient.z);
     } else if (this->current_shader == &this->textured_shader) {
-        // The textured shader samples one of the two procedural textures
-        // from unit 0 — the one the entity's material picks — and
-        // modulates it by the material's base colour.
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D,
-                     texture == TextureKind::Grid ? this->grid_texture_
-                                                  : this->sample_texture_);
-        glUniform1i(this->textured_shader.uniform_location("texture_unit"), 0);
+        // The textured shader's colour source is the material's base colour
+        // (the texture itself is already bound above, like every mode).
         glUniform3f(this->textured_shader.uniform_location("base_colour"),
                     base_colour.x, base_colour.y, base_colour.z);
     }
