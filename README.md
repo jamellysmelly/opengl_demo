@@ -72,9 +72,6 @@ compile guards, not tested targets.
 * **`./build/demo --selftest`** – run the smoke test (engine, shaders, GL state) and exit; catches regressions CI cannot (the headless runners have no GL context).
 * **`./build/demo --help`** (or `-h`) – print the usage text, including flag-processing order and exit codes.
 
-## Screenshots
-![image](https://github.com/jamellysmelly/opengl_demo/assets/112916146/e4746ba1-e552-4a47-a18f-39f5be4f8746)
-
 # This software is free and open source!
 * My free and open source projects can be found at
 https://github.com/jamellysmelly, including
