@@ -29,18 +29,6 @@ parked.)_
   slice (likely: the pinned texture-loader dependency + one textured mesh)
   and expand it into sub-steps here before writing code.
 
-## Test hardening
-
-- **Selftest is blind to pixel-level regressions.** `--selftest` verifies
-  construction, GL state, and swap-interval behaviour, but never checks
-  what actually landed in the framebuffer. The `glViewport` call dropped
-  by the Phase 1 split (`6a7dad6` restored it) was exactly this class of
-  bug and would have passed CI and the selftest alike. A `glReadPixels`
-  sanity check — e.g. after `begin_frame()`, the corner pixel should equal
-  the clear colour, and the framebuffer should match the drawable size —
-  would close the gap. Deferred: it is a new feature, and Phase 1 had to
-  stay a pure structural change (ROADMAP.md).
-
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 
 - **Adaptive-vsync drivers re-issue `SetSwapInterval(1)` every frame.**

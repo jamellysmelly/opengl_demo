@@ -22,6 +22,7 @@
 
 #include "engine.hh"
 
+#include <cmath> // std::lround
 #include <cstring>
 #include <ctime>
 #include <iomanip> // std::get_time
@@ -159,7 +160,9 @@ static void render_one_frame(Engine *demo) { demo->render_one_frame(); }
 
 // A headless-ish self test that exercises the code paths most likely to
 // crash (engine construction, GL context, shader compile, ImGui init, and a
-// few real render frames across every polygon/shader/camera combination).
+// few real render frames across every polygon/shader/camera combination),
+// plus a pixel-level framebuffer check (viewport size + clear colour) that
+// the state-only checks cannot catch.
 // Returns 0 on success, non-zero on the first failure. CI cannot run it (the
 // headless runners have no GL context — see the file header), so it runs on
 // real hardware: before submitting a change, and first thing if the demo
@@ -176,13 +179,59 @@ static int run_selftest() {
               << demo->platform.opengl_version << " on "
               << demo->platform.opengl_renderer << "\n";
 
+    // 2. Pixel-level check: set a deliberately wrong viewport, run
+    //    update_window_size() (which must correct it), clear the framebuffer
+    //    to a known colour, read the corner pixel back, and verify both.
+    //    This catches viewport/resolution regressions (e.g. a dropped
+    //    glViewport) that the rest of the selftest cannot see — it checks GL
+    //    state, not framebuffer output. Seeding a wrong viewport first means
+    //    the check does not depend on the driver's default viewport
+    //    coincidentally matching the drawable.
+    {
+        glViewport(1, 1, 1, 1); // wrong on purpose
+        demo->platform.update_window_size();
+        int32_t viewport[4];
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        int32_t w = demo->platform.width();
+        int32_t h = demo->platform.height();
+        if (viewport[2] != w || viewport[3] != h) {
+            std::cerr << "[selftest] viewport mismatch: " << viewport[2] << "x"
+                      << viewport[3] << ", expected " << w << "x" << h << "\n";
+            return 1;
+        }
+
+        const glm::vec4 test_colour(0.25f, 0.5f, 0.75f, 1.0f);
+        demo->renderer.begin_frame(test_colour);
+        uint8_t pixel[4] = {};
+        // Bottom-left corner (GL's origin is bottom-left).
+        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        // GL rounds the float colour to the nearest byte when writing
+        // GL_UNSIGNED_BYTE, so compute the expectation the same way.
+        auto to_byte = [](float v) {
+            return static_cast<uint8_t>(std::lround(v * 255.0f));
+        };
+        uint8_t expected[3] = {to_byte(test_colour.x), to_byte(test_colour.y),
+                               to_byte(test_colour.z)};
+        if (pixel[0] != expected[0] || pixel[1] != expected[1] ||
+            pixel[2] != expected[2]) {
+            std::cerr << "[selftest] clear colour not in framebuffer: "
+                      << "expected (" << (int)expected[0] << ","
+                      << (int)expected[1] << "," << (int)expected[2]
+                      << ") got (" << (int)pixel[0] << "," << (int)pixel[1]
+                      << "," << (int)pixel[2] << ")\n";
+            return 1;
+        }
+        std::cout << "[selftest] framebuffer check passed (" << w << "x" << h
+                  << ", viewport + clear colour verified)\n";
+    }
+
     const PolygonType polygons[] = {PolygonType::Triangle, PolygonType::Square,
                                     PolygonType::Cube};
     // Every combination the demo can present: three polygons, two shaders,
     // three rotation axes.
     const glm::vec3 axes[] = {CameraAxis::X, CameraAxis::Y, CameraAxis::Z};
 
-    // 2. Render a few frames for every polygon/shader/camera-axis
+    // 3. Render a few frames for every polygon/shader/camera-axis
     //    combination so each VBO layout, each shader program, and each
     //    rotation axis gets exercised.
     for (int frame = 0; frame < 5; ++frame) {
@@ -215,7 +264,7 @@ static int run_selftest() {
             glm::vec3(0.2f, -0.1f, -2.0f + frame * 0.01f);
     }
 
-    // 3. Toggle auto-rotate and the frame limiter so those paths run too,
+    // 4. Toggle auto-rotate and the frame limiter so those paths run too,
     //    and verify the driver actually applies the requested swap interval
     //    (this is a hard failure if a future change regresses vsync).
     demo->imgui_handler.toggle_auto_rotate = false;
@@ -252,7 +301,7 @@ static int run_selftest() {
         return 1;
     }
 
-    // 4. Exercise the close-confirmation popup code path without actually
+    // 5. Exercise the close-confirmation popup code path without actually
     //    quitting, then quit cleanly.
     demo->imgui_handler.show_close_game_popup = true;
     render_one_frame(demo.get());
