@@ -21,6 +21,7 @@
 #include "renderer.hh"
 
 #include "shaders.hh"
+#include "texture.hh"
 
 void Renderer::init() {
     // Default GL state: depth testing on, so the nearer cube faces are
@@ -56,7 +57,15 @@ void Renderer::init() {
     this->lit_shader =
         ShaderProgram("lit", load_shader_file("lit.vert"),
                       load_shader_file("lit.frag"));
+    this->textured_shader = ShaderProgram(
+        "textured", load_shader_file("textured.vert"),
+        load_shader_file("textured.frag"));
     this->current_shader = &this->vertex_colour_shader;
+
+    // Generate the sample texture (a procedural checkerboard — see
+    // texture.hh) and upload it once. The textured shader samples it from
+    // texture unit 0.
+    this->init_sample_texture();
 }
 
 Renderer::~Renderer() {
@@ -69,6 +78,10 @@ Renderer::~Renderer() {
     if (this->vbo_ != 0) {
         glDeleteBuffers(1, &this->vbo_);
         this->vbo_ = 0;
+    }
+    if (this->sample_texture_ != 0) {
+        glDeleteTextures(1, &this->sample_texture_);
+        this->sample_texture_ = 0;
     }
 }
 
@@ -83,7 +96,8 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
                     const glm::vec4 &solid_colour,
                     const glm::vec3 &light_direction,
                     const glm::vec3 &light_colour,
-                    const glm::vec3 &ambient_colour) {
+                    const glm::vec3 &ambient_colour,
+                    const glm::vec3 &base_colour) {
     // Check the shader *before* touching any GL state: the pointer is a raw
     // pointer that could in principle be null, and an unloaded program
     // (id 0) would make glUseProgram a silent no-op. Binding/uploading the
@@ -102,28 +116,35 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
     // hint says exactly that), so re-uploading every frame would
     // reallocate the buffer store for nothing. The attribute pointers are
     // part of the VAO state, so they only need setting alongside the upload.
-    // (36 bytes per vertex: 9 floats x 4 bytes = position + normal + colour.)
+    // (44 bytes per vertex: 11 floats x 4 bytes = position + normal +
+    // colour + UV.)
     const int polygon_id = mesh.polygon_id;
     if (this->uploaded_polygon_ != polygon_id) {
         glBufferData(GL_ARRAY_BUFFER,
-                     static_cast<GLsizeiptr>(mesh.vertex_count * 36),
+                     static_cast<GLsizeiptr>(mesh.vertex_count * 44),
                      mesh.vertices, GL_STATIC_DRAW);
 
-        // Attribute 0: position (3 floats), stride 36, offset 0.
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
+        // Attribute 0: position (3 floats), stride 44, offset 0.
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)0);
         glEnableVertexAttribArray(0);
-        // Attribute 1: normal (3 floats), stride 36, offset 12. The
-        // unlit shaders don't declare this attribute; an enabled array no
-        // active program reads is harmless (GL only fetches what a program
-        // uses), so one upload layout serves every shader.
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
+        // Attribute 1: normal (3 floats), stride 44, offset 12. The
+        // unlit, untextured shaders don't declare this attribute; an
+        // enabled array no active program reads is harmless (GL only
+        // fetches what a program uses), so one upload layout serves every
+        // shader.
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)(3 * sizeof(float)));
         glEnableVertexAttribArray(1);
-        // Attribute 2: colour (3 floats), stride 36, offset 24.
-        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
+        // Attribute 2: colour (3 floats), stride 44, offset 24.
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                               (void *)(6 * sizeof(float)));
         glEnableVertexAttribArray(2);
+        // Attribute 3: UV (2 floats), stride 44, offset 36. Only the
+        // textured shader declares it.
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+                              (void *)(9 * sizeof(float)));
+        glEnableVertexAttribArray(3);
 
         this->uploaded_polygon_ = polygon_id;
     }
@@ -153,6 +174,14 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
                     light_colour.x, light_colour.y, light_colour.z);
         glUniform3f(this->lit_shader.uniform_location("ambient_colour"),
                     ambient_colour.x, ambient_colour.y, ambient_colour.z);
+    } else if (this->current_shader == &this->textured_shader) {
+        // The textured shader samples the sample texture from unit 0 and
+        // modulates it by the material's base colour.
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, this->sample_texture_);
+        glUniform1i(this->textured_shader.uniform_location("texture_unit"), 0);
+        glUniform3f(this->textured_shader.uniform_location("base_colour"),
+                    base_colour.x, base_colour.y, base_colour.z);
     }
 
     // Draw all the mesh's vertices as triangles (no indices: the data is
@@ -164,4 +193,36 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
     // Unbind for future use.
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
+}
+
+void Renderer::init_sample_texture() {
+    // Generate the checkerboard pixels and upload them as a 2D texture.
+    // The pixels are RGBA8; the texture parameters are the defaults that
+    // suit a checkerboard: nearest filtering (crisp squares, no mipmap
+    // blur at this size) and repeat wrapping (the UVs tile 0..1 per face).
+    std::vector<uint8_t> pixels(
+        static_cast<size_t>(sample_texture_size) * sample_texture_size * 4);
+    generate_sample_texture(pixels.data());
+
+    glGenTextures(1, &this->sample_texture_);
+    uint32_t gen_error = glGetError();
+    if (this->sample_texture_ == 0 || gen_error != GL_NO_ERROR) {
+        throw std::runtime_error(
+            "glGenTextures failed for the sample texture (driver returned "
+            "id " +
+            std::to_string(this->sample_texture_) + ", GL error " +
+            std::to_string(gen_error) + ")");
+    }
+
+    glBindTexture(GL_TEXTURE_2D, this->sample_texture_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, sample_texture_size,
+                 sample_texture_size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 pixels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    ShaderProgram::log_gl_error("sample texture upload");
 }

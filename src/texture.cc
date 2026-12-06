@@ -1,0 +1,43 @@
+/*
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// texture.hh's implementation: the checkerboard pixel generation.
+
+#include "texture.hh"
+
+void generate_sample_texture(uint8_t *pixels) {
+    // Checkerboard: a pixel is white or dark depending on the parity of
+    // its square coordinates. Rows run along +u (x), columns along +v (y);
+    // the first row written is UV v = 0, which is the texture's bottom row
+    // in GL's convention (glTexImage2D's first pixel is (0, 0)).
+    const int square_pixels = sample_texture_size / sample_texture_squares;
+    for (int row = 0; row < sample_texture_size; ++row) {
+        for (int col = 0; col < sample_texture_size; ++col) {
+            const int square_row = row / square_pixels;
+            const int square_col = col / square_pixels;
+            const bool white = ((square_row + square_col) % 2) == 0;
+            const uint8_t value = white ? 255 : 40;
+
+            uint8_t *pixel =
+                pixels + (static_cast<size_t>(row) * sample_texture_size + col) * 4;
+            pixel[0] = value; // R
+            pixel[1] = value; // G
+            pixel[2] = value; // B
+            pixel[3] = 255;   // A
+        }
+    }
+}

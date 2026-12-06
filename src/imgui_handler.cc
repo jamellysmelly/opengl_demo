@@ -149,7 +149,7 @@ void ImGuiHandler::present_colour_window(const SceneView &scene) {
     // the w is left untouched).
     ImGui::ColorEdit3("background colour", (float *)&this->background_colour);
 
-    // Lighting controls (the lit shader; the other two shaders ignore the
+    // Lighting controls (the lit shader; the other shaders ignore the
     // light uniforms, so editing them is harmless there). The light
     // direction is the direction the light *travels* — the fragment shader
     // negates it for the dot product with the normal.
@@ -178,6 +178,13 @@ void ImGuiHandler::present_colour_window(const SceneView &scene) {
                     (int)(scene.polygon->solid_colour.x * 255.f),
                     (int)(scene.polygon->solid_colour.y * 255.f),
                     (int)(scene.polygon->solid_colour.z * 255.f));
+    }
+    // The material's base colour only makes sense for the textured shader
+    // (it multiplies the sampled texture by it).
+    if (this->renderer_->current_shader ==
+        &this->renderer_->textured_shader) {
+        ImGui::ColorEdit3("material base colour",
+                          (float *)&scene.polygon->material.base_colour);
     }
     ImGui::End();
 }
@@ -267,6 +274,9 @@ void ImGuiHandler::present_shader_window() {
     }
     if (ImGui::Button("Lit shader")) {
         this->renderer_->current_shader = &this->renderer_->lit_shader;
+    }
+    if (ImGui::Button("Textured shader")) {
+        this->renderer_->current_shader = &this->renderer_->textured_shader;
     }
 
     ImGui::End();

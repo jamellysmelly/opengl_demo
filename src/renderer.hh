@@ -39,6 +39,7 @@ class Renderer {
     ShaderProgram vertex_colour_shader;
     ShaderProgram solid_colour_shader;
     ShaderProgram lit_shader;
+    ShaderProgram textured_shader;
     const ShaderProgram *current_shader = nullptr;
 
     // Creates the VAO/VBO and compiles/links the shader programs. Throws
@@ -68,18 +69,28 @@ class Renderer {
     // mvp and model_view have already been computed by the camera and are
     // uploaded here alongside the mesh's own uniforms (solid colour for the
     // solid-colour shader; light direction/colour and ambient colour for the
-    // lit shader), so the draw is one self-contained call. model_view is
-    // only read by the lit shader (it transforms normals with it); the
-    // other shaders ignore it.
+    // lit shader; the material's base colour for the textured shader), so
+    // the draw is one self-contained call. model_view is only read by the
+    // lit shader (it transforms normals with it); the other shaders ignore
+    // it. base_colour is only read by the textured shader.
     void draw(const MeshData &mesh, const glm::mat4 &mvp,
               const glm::mat4 &model_view, const glm::vec4 &solid_colour,
               const glm::vec3 &light_direction, const glm::vec3 &light_colour,
-              const glm::vec3 &ambient_colour);
+              const glm::vec3 &ambient_colour, const glm::vec3 &base_colour);
 
   private:
+    // Generates the sample texture's pixels (a procedural checkerboard —
+    // see texture.hh) and uploads them as a GL texture. Called once from
+    // init(); the texture id is deleted in ~Renderer().
+    void init_sample_texture();
+
     // The vertex array and buffer objects the meshes draw from.
     uint32_t vao_ = 0;
     uint32_t vbo_ = 0;
+
+    // The sample texture (procedural checkerboard), uploaded once by
+    // init_sample_texture() and sampled by the textured shader from unit 0.
+    uint32_t sample_texture_ = 0;
 
     // The polygon type whose vertex data is currently uploaded to the VBO
     // (see draw). Initialised to a value that cannot match any real

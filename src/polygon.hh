@@ -27,10 +27,20 @@
 // The supported polygon types.
 enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };
 
+// The scene's material: what the textured shader multiplies its sampled
+// texture by. One material for the whole demo scene (Phase 2 keeps it flat;
+// per-mesh materials arrive with Phase 3's entity list). The base colour
+// is edited from the GUI's Colour window; the texture is the Renderer's
+// sample texture (procedural — see texture.hh).
+struct Material {
+    glm::vec3 base_colour = glm::vec3(1.00f, 1.00f, 1.00f);
+};
+
 // All vertices are interleaved as 3 position floats + 3 normal floats +
-// 3 colour floats (stride of 36 bytes; position offset 0, normal offset
-// 12, colour offset 24). The normal feeds the lit shader (Phase 2); the
-// other two shaders ignore it (an unused attribute is harmless).
+// 3 colour floats + 2 UV floats (stride of 44 bytes; position offset 0,
+// normal offset 12, colour offset 24, UV offset 36). The normal feeds the
+// lit shader and the UV the textured shader; the other shaders ignore the
+// extra attributes (an unused attribute is harmless).
 struct MeshData {
     const float *vertices = nullptr;
     uint32_t vertex_count = 0;
@@ -42,76 +52,80 @@ struct MeshData {
 
 class Polygon {
   public:
-    // Interleaved (position, normal, colour) triangle data. The tables below
-    // are hand-aligned into readable columns; keep them that way.
-    static constexpr float triangle_vertices[27] = {
-        // Position          // Normal           // Colour
-        0.5f,  0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, // Top right
-        -0.5f, 0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, // Top left
-        -0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, // Bottom left
+    // Interleaved (position, normal, colour, UV) triangle data. The tables
+    // below are hand-aligned into readable columns; keep them that way.
+    static constexpr float triangle_vertices[33] = {
+        // one CCW triangle in the z=0 plane
+          0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  0.0f,  1.0f,
+         -0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  0.0f,  0.0f,
     };
 
     // The square as two triangles.
-    static constexpr float square_vertices[54] = {
-        // Position          // Normal           // Colour
-        0.5f,  0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, // Top right
-        -0.5f, 0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, // Top left
-        -0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, // Bottom left
-        0.5f,  0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, // Top right
-        -0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, // Bottom left
-        0.5f,  -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, // Bottom right
+    static constexpr float square_vertices[66] = {
+        // top-right, top-left, bottom-left
+          0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  0.0f,  1.0f,
+         -0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+        // top-right, bottom-left, bottom-right
+          0.5f,   0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  0.0f,
     };
 
-    // The cube as 12 triangles (position, normal, colour per vertex).
-    static constexpr float cube_vertices[324] = {
+    // The cube as 12 triangles (2 per face; position, normal, colour, UV
+    // per vertex). Every vertex of a face carries that face's normal (flat
+    // shading: no smooth normals, which keeps the lighting readable on a
+    // cube) and its own 0..1 UV square.
+    static constexpr float cube_vertices[396] = {
         // front (+z)
-         -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,
-          0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,
-          0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,
+         -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
         // front (+z)
-         -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,
-          0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,
-         -0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+         -0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  1.0f,  0.0f,  1.0f,
         // back (-z)
-          0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,
-         -0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  1.0f,  0.0f,
-         -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,
+          0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+         -0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+         -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
         // back (-z)
-          0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,
-         -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,
-          0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  1.0f,
+          0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+         -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+          0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  1.0f,  0.0f,  1.0f,
         // right (+x)
-          0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,
-          0.5f,  -0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,
-          0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,
+          0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
         // right (+x)
-          0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,
-          0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,
-          0.5f,   0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+          0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+          0.5f,   0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  1.0f,  0.0f,  1.0f,
         // left (-x)
-         -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,
-         -0.5f,  -0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,
-         -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,
+         -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+         -0.5f,  -0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+         -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,  1.0f,  1.0f,
         // left (-x)
-         -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,
-         -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,
-         -0.5f,   0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+         -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+         -0.5f,   0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  1.0f,  0.0f,  1.0f,
         // top (+y)
-         -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
-          0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  0.0f,
-          0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,
+         -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
         // top (+y)
-         -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
-          0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,
-         -0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  1.0f,
+         -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,  1.0f,  1.0f,
+         -0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  1.0f,  0.0f,  1.0f,
         // bottom (-y)
-         -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
-          0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  0.0f,
-          0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  1.0f,  1.0f,  1.0f,
         // bottom (-y)
-         -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
-          0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  1.0f,
-         -0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  1.0f,
+         -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  1.0f,  1.0f,  1.0f,
+         -0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  1.0f,  0.0f,  1.0f,
     };
 
     // Returns the mesh data for the current polygon type.
@@ -119,6 +133,10 @@ class Polygon {
 
     // The current solid colour, in 0..1 sRGB floats.
     glm::vec4 solid_colour = glm::vec4(1.00f, 0.00f, 0.00f, 1.00f);
+
+    // The scene's material (the textured shader's base colour; see the
+    // Material comment above).
+    Material material{};
 
     PolygonType current_polygon = PolygonType::Cube;
 

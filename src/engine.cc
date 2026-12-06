@@ -137,7 +137,8 @@ void Engine::render_one_frame() {
                         this->polygon.solid_colour,
                         this->imgui_handler.light_direction,
                         this->imgui_handler.light_colour,
-                        this->imgui_handler.ambient_colour);
+                        this->imgui_handler.ambient_colour,
+                        this->polygon.material.base_colour);
 
     this->imgui_handler.present_imgui(SceneView{&this->polygon, &this->camera},
                                       &this->should_run);

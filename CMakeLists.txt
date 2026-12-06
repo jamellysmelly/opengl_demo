@@ -182,7 +182,8 @@ add_executable(demo
     src/polygon.cc
     src/imgui_handler.cc
     src/shader_program.cc
-    src/shaders.cc)
+    src/shaders.cc
+    src/texture.cc)
 
 target_link_libraries(demo PRIVATE
     SDL3::SDL3
