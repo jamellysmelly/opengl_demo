@@ -1,0 +1,80 @@
+# Roadmap — from demo to toy game engine
+
+This project is a cross-platform OpenGL demo/template whose product is
+**readability**: a new person should be able to read the whole source top to
+bottom. The engine effort below inherits that as a hard constraint — every
+feature must stay explainable by one reader. That rules out ECS frameworks,
+job systems, reflection-based editors, and other real-engine machinery; a
+*toy* engine is the intended altitude.
+
+The work proceeds as a **strangler refactor**: each phase keeps the demo
+running, `./build/demo --selftest` passing, and zero compiler warnings. No
+phase breaks the repo. Each phase boundary bumps a milestone version and
+records what changed.
+
+## Decisions made (2026-12-05)
+
+- **Ambition ceiling:** graphics + game framework (renderer, assets, scene,
+  game loop, audio), proven by one tiny game. No scripting/physics unless a
+  later phase explicitly opts in.
+- **Strategy:** refactor first (Phase 1), then grow features. Features are
+  not added on top of the current `Engine*` coupling.
+- **First milestone:** Phase 1 (layer split, no behaviour change).
+
+## Phases
+
+### Phase 1 — Layer split (no new features)  ← current milestone
+
+Split the monolithic `Engine` into layers, changing no observable behaviour:
+
+- `Platform` — SDL init/quit, window, GL context, GLAD loading, GL version
+  query, event polling, swap-interval primitives, fullscreen, window size.
+- `Renderer` — GL resources (VAO/VBO, the two shader programs), mesh upload
+  cache, draw calls, buffer clears.
+- `Engine` — stays as the thin orchestrator (owns Platform, Renderer, Camera,
+  Polygon, ImGuiHandler; runs the frame loop). Renaming it is deferred to a
+  later phase so Phase 1 stays a pure structural change.
+- `Camera` / `Polygon` — stop taking `Engine*`; receive the narrow inputs
+  they actually need (viewport size, shader id, mesh data).
+- `ImGuiHandler` (tools layer) — keeps an `Engine&` for now; decoupling it is
+  Phase 3 work.
+
+Acceptance: identical CLI + selftest behaviour, zero warnings, clang-format
+clean, no `Engine*` passed to Camera/Polygon. Milestone version **v0.2.0**.
+
+### Phase 2 — Assets + lighting
+
+Texture loading (single-header loader, pinned like the other deps), materials,
+directional + ambient lighting. Shaders move from C++ strings to files on
+disk with a clear error when missing (no hot-reload yet). The jump from
+"coloured triangles" to "lit scene" is what starts to *feel* like an engine.
+
+### Phase 3 — Scene + entities
+
+Flat entity list (transform + mesh + material); no scene graph initially
+(parent-transform math is the top readability killer in toy engines). A
+hardcoded level first, then optionally a tiny data file. Decouple the tools
+layer (ImGui) from the game/scene state.
+
+### Phase 4 — Game loop + input + the proving game
+
+Fixed/variable timestep, input actions (keyboard + gamepad → named actions),
+and a small playable game that exercises input, update, scene, rendering and
+audio in one minimal package.
+
+### Phase 5 — Audio
+
+SDL3 audio (already a pinned dependency): WAV loading, simple sfx.
+
+### Phase 6 — Optional ceiling raisers (each its own decision)
+
+Toy physics (AABB + gravity), asset hot-reload, a Lua scripting layer, or
+splitting into an `engine` lib + `game` executable to make the seam explicit.
+
+## Governance
+
+- Every phase boundary: update `AGENTS.md` (what + which commit), bump the
+  milestone version, and note the phase here.
+- Dependency policy unchanged: pinned tarballs + `scripts/update_deps.py` +
+  `check-deps` CI. New deps (e.g. a texture loader) follow the same rule.
+- Comment style and the "stale comments are bugs" rule apply to all new code.

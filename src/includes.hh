@@ -60,7 +60,14 @@ extern "C" {
 // allocation a std::string would pay is pure waste. (Callers that need a
 // C string use .data(), which is null-terminated because the view is built
 // from a literal.)
-inline constexpr std::string_view demo_version = "OpenGL Demo v0.1.2";
+//
+// Baked in by CMake (DEMO_VERSION_STRING, from project() VERSION) so the
+// version has exactly one source of truth. The fallback keeps this file
+// compilable outside the CMake build; keep it in sync when bumping manually.
+#ifndef DEMO_VERSION_STRING
+#define DEMO_VERSION_STRING "OpenGL Demo v0.1.2"
+#endif
+inline constexpr std::string_view demo_version = DEMO_VERSION_STRING;
 
 // Disclaimer. Same reasoning as demo_version: read-only literal.
 inline constexpr std::string_view disclaimer =

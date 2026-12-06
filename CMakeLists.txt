@@ -193,11 +193,18 @@ target_link_libraries(demo PRIVATE
 # build type is chosen at build time rather than configure time). The
 # glibc version (probed above, empty on non-glibc systems) is baked in
 # here too.
+#
+# DEMO_VERSION_STRING is baked from project() VERSION so the version has
+# exactly one source of truth; includes.hh reads this macro instead of
+# hardcoding the string (its fallback keeps the file compilable outside the
+# CMake build — keep it in sync when bumping manually).
 if(CMAKE_BUILD_TYPE)
     set(_demo_build_type "${CMAKE_BUILD_TYPE}")
 else()
     set(_demo_build_type "unspecified")
 endif()
+target_compile_definitions(demo PRIVATE
+    DEMO_VERSION_STRING="OpenGL Demo v${PROJECT_VERSION}")
 target_compile_definitions(demo PRIVATE DEMO_BUILD_TYPE="${_demo_build_type}")
 # Defined unconditionally: an empty value means "glibc version unknown"
 # (non-glibc system, or the probe could not run — e.g. cross-compiling),
