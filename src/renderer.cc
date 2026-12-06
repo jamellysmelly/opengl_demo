@@ -275,9 +275,9 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
 void Renderer::init_sample_texture() {
     // Upload both procedural textures the textured shader can sample: the
     // checkerboard (the default) and the grid (the floor's). Each is a
-    // sample_texture_size^2 RGBA8 texture; the parameters suit both:
-    // nearest filtering (crisp pattern, no mipmap blur at this size) and
-    // repeat wrapping (the UVs tile — the floor's grid cells rely on it).
+    // sample_texture_size^2 RGBA8 texture with mipmaps and repeat wrapping
+    // (the UVs tile — the floor's grid cells rely on it); the filtering
+    // parameters are set per texture below (see the mipmap comment there).
     auto upload = [](uint32_t &id, const char *name,
                      void (*generate)(uint8_t *)) {
         std::vector<uint8_t> pixels(
@@ -297,7 +297,17 @@ void Renderer::init_sample_texture() {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, sample_texture_size,
                      sample_texture_size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                      pixels.data());
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+
+        // Mipmaps + a linear min filter: the textures are sampled at
+        // grazing angles (the floor at a shallow view, the cubes' top
+        // faces), where NEAREST without mipmaps aliases badly — the grid
+        // lines broke up and the checker shimmered (owner's visual-bug
+        // report, 2026-12-06). MAG stays NEAREST so the pattern is still
+        // crisp up close; the min filter picks mip levels as the surface
+        // shrinks, which is exactly what kills the distance aliasing.
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                        GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
