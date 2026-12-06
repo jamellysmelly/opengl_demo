@@ -91,11 +91,26 @@ purpose (recorded in TODO.md): per-entity shaders, data-file levels,
 dynamic entities, scene graph. Selftest gained a scene check; zero warnings
 throughout; `--selftest` PASSED on the owner's hardware.
 
-### Phase 4 — Game loop + input + the proving game
+### Phase 4 — Game loop + input + the proving game  ✓ done
 
-Fixed/variable timestep, input actions (keyboard + gamepad → named actions),
-and a small playable game that exercises input, update, scene, rendering and
-audio in one minimal package.
+Fixed/variable timestep, named keyboard actions, and the proving game —
+the smallest package that exercises input, update, scene mutation and
+rendering together. (Audio moved entirely to Phase 5; the game is silent
+for now — one SDL3 beep is the planned Phase 5 proof.)
+
+Result (2026-12-06): all criteria met, in five slices — the input layer
+(`c2b59d9`, named actions from polled SDL3 keyboard state; gamepad
+deliberately deferred, recorded in TODO.md), the fixed timestep
+(`e7b5e36`, 1/60 s accumulator with a 5-step catch-up cap), the game
+(`e18786b`: `Game` + `build_game_level()` — player cube driven by the
+input actions, a ring of six collectibles, XZ-distance pickup, win
+state, R restarts; the game level is the default scene and the demo
+level stays the selftest's render fixture), the GUI's Game debug window
+(`c39a215`, auto-rotate defaults off), and the selftest + docs. Render
+interpolation blends entity translations between fixed steps (Scene
+carries the previous/current pair; the blend is draw-time only).
+Selftest drives the simulation directly (scripted movement, pickup,
+win) with no input or GL dependency. Zero warnings throughout.
 
 ### Phase 5 — Audio
 

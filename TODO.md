@@ -27,6 +27,14 @@ parked.)_
 
 ## Roadmap-adjacent (tracked in ROADMAP.md, listed here for review context)
 
+- **Gamepad input deferred out of Phase 4** (decision 2026-12-06): the
+  input layer is keyboard-only (named actions from polled SDL3 keyboard
+  state). Not a dependency issue — SDL3 gamepad support is already in the
+  pinned SDL — purely scope: the proving game does not need it, and the
+  round-1 review deleted a half-built gamepad path once already. If it is
+  ever wanted, it extends `Input` with a gamepad-button binding table;
+  nothing else changes.
+
 - **Image-file texture loading deferred out of Phase 2** (decision
   2026-12-05): Phase 2's texture slice is procedural only. No image
   library fits the pinned-tarball dependency policy (stb and lodepng

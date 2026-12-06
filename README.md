@@ -1,9 +1,10 @@
 # A cross platform OpenGL demo.
 
 ## Description:
-* Opens a window with an OpenGL rendering context, presents a small scene
-  of 3D entities, and provides a GUI to manipulate the colours, camera,
-  shaders and more.
+* Opens a window with an OpenGL rendering context and runs a tiny
+  collection game — drive a cube with the keyboard, collect the golden
+  squares — rendered as a scene of 3D entities, with a GUI for colours,
+  camera, shaders and debugging.
 
 ## Goals:
 * A proof of concept of an OpenGL program using modern tools/features.
@@ -18,6 +19,10 @@
   is provided by ImGui's SDL3 backend).
 * A scene of entities (transform + mesh + material), drawn with a flat
   entity list — no scene graph.
+* A fixed-timestep game loop (60 Hz simulation, interpolated rendering)
+  with named keyboard actions.
+* The proving game: move the player cube, collect every golden square,
+  press R to restart.
 * Render a triangle, square or cube with per-vertex, solid, lit or
   textured shading.
 * Rotating camera with adjustable axis, angle and position.
@@ -41,6 +46,8 @@ cannot provide the GL context it requires. The Windows and macOS jobs are
 compile guards, not tested targets.
 
 ## Controls:
+* **WASD / arrows** – move the player cube (the game).
+* **R** – restart the game.
 * **ESC** – show the close confirmation popup.
 * **F11** – toggle fullscreen.
 * **Mouse / GUI** – everything else is driven from the ImGui windows.
