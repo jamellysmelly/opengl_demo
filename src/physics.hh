@@ -24,7 +24,7 @@
 // The toy physics layer: gravity, a ground plane, and box-bounded walls,
 // all in world space. It is deliberately the smallest useful physics
 // system — one velocity per entity, one ground, no collisions between
-// bodies — the "AABB + gravity" candidate from the roadmap. Pure logic:
+// bodies — the "AABB + gravity" candidate from the plan. Pure logic:
 // it reads and writes entity positions and the Body state and knows
 // nothing about GL, SDL, or the Engine.
 

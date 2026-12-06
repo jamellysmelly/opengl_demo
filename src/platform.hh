@@ -42,7 +42,7 @@ class Platform {
 
     // The SDL window and GL context. Public because the ImGui backend needs
     // them at init time; decoupling the tools layer further is a later
-    // roadmap phase, not an oversight.
+    // phase, not an oversight.
     SDL_Window *window = nullptr;
     SDL_GLContext context = nullptr;
 

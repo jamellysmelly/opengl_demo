@@ -190,9 +190,8 @@ void Renderer::begin_frame(const glm::vec4 &background_colour) {
 
     // The sky: a full-screen gradient (horizon -> zenith) drawn *before* the
     // scene, replacing the flat clear colour that made the world feel like it
-    // floated in a void (owner's visual-bug report, 2026-12-06). Screen
-    // space, so no camera matrices; depth test off and drawn at the far
-    // plane, so the scene always covers it.
+    // floated in a void. Screen space, so no camera matrices; depth test off
+    // and drawn at the far plane, so the scene always covers it.
     if (this->sky_shader.loaded() && this->sky_vao_ != 0) {
         glDisable(GL_DEPTH_TEST);
         glBindVertexArray(this->sky_vao_);
@@ -386,10 +385,10 @@ void Renderer::init_sample_texture() {
         // Mipmaps + a linear min filter: the textures are sampled at
         // grazing angles (the floor at a shallow view, the cubes' top
         // faces), where NEAREST without mipmaps aliases badly — the grid
-        // lines broke up and the checker shimmered (owner's visual-bug
-        // report, 2026-12-06). MAG stays NEAREST so the pattern is still
-        // crisp up close; the min filter picks mip levels as the surface
-        // shrinks, which is exactly what kills the distance aliasing.
+        // lines broke up and the checker shimmered. MAG stays NEAREST so
+        // the pattern is still crisp up close; the min filter picks mip
+        // levels as the surface shrinks, which is exactly what kills the
+        // distance aliasing.
         glGenerateMipmap(GL_TEXTURE_2D);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                         GL_LINEAR_MIPMAP_LINEAR);

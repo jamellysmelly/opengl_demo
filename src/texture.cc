@@ -27,10 +27,9 @@ void generate_sample_texture(uint8_t *pixels) {
     //
     // The two values are *soft* greys, not black-and-white: every shader mode
     // is texture-aware, so a harsh checker multiplied by the entity's colour
-    // made the cubes read as noise (owner's visual-bug report, 2026-12-06).
-    // The contrast is kept low enough that the pattern reads as texture
-    // without fighting the entity's colour; the floor's grid is the pattern
-    // that should carry contrast, not the cubes'.
+    // made the cubes read as noise. The contrast is kept low enough that the
+    // pattern reads as texture without fighting the entity's colour; the
+    // floor's grid is the pattern that should carry contrast, not the cubes'.
     const int square_pixels = sample_texture_size / sample_texture_squares;
     for (int row = 0; row < sample_texture_size; ++row) {
         for (int col = 0; col < sample_texture_size; ++col) {
