@@ -180,6 +180,7 @@ add_executable(demo
     src/renderer.cc
     src/camera.cc
     src/entity.cc
+    src/input.cc
     src/polygon.cc
     src/imgui_handler.cc
     src/shader_program.cc
