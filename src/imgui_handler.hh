@@ -74,6 +74,14 @@ class ImGuiHandler {
     // The window background colour, in 0..1 sRGB floats.
     glm::vec4 background_colour = glm::vec4(0.00f, 0.00f, 0.00f, 1.00f);
 
+    // Lighting (the lit shader): the direction the light travels (eye
+    // space; the fragment shader negates it for the dot product) and the
+    // diffuse/ambient light colours, all in 0..1 floats. Edited from the
+    // GUI's Colour window; uploaded per draw by Renderer::draw().
+    glm::vec3 light_direction = glm::vec3(-0.3f, -0.3f, -1.0f);
+    glm::vec3 light_colour = glm::vec3(1.0f, 1.0f, 1.0f);
+    glm::vec3 ambient_colour = glm::vec3(0.1f, 0.1f, 0.1f);
+
     // Default-constructs the handler (it does not touch GL or SDL). The
     // Engine constructor calls init() once the window and GL context exist.
     ImGuiHandler() = default;

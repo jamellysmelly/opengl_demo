@@ -29,7 +29,7 @@ Engine::Engine() {
     // context, so it runs only after init() succeeds.
     this->platform.init();
 
-    // The Renderer creates the VAO/VBO and compiles both shader programs.
+    // The Renderer creates the VAO/VBO and compiles the shader programs.
     // (Its constructor members are default-constructed; init() does the GL
     // work.)
     this->renderer.init();
@@ -133,7 +133,11 @@ void Engine::render_one_frame() {
         this->platform.width(), this->platform.height(),
         this->imgui_handler.toggle_auto_rotate);
     const MeshData &mesh = this->polygon.current_mesh();
-    this->renderer.draw(mesh, mvp, this->polygon.solid_colour);
+    this->renderer.draw(mesh, mvp, this->camera.model_view(),
+                        this->polygon.solid_colour,
+                        this->imgui_handler.light_direction,
+                        this->imgui_handler.light_colour,
+                        this->imgui_handler.ambient_colour);
 
     this->imgui_handler.present_imgui(SceneView{&this->polygon, &this->camera},
                                       &this->should_run);

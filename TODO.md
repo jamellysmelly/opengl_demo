@@ -18,14 +18,15 @@ is open — never a changelog.
   other deps. Ground rules: readability first, zero-warning builds,
   rebuild + `--selftest` after every change, commit early and often.
 
-  - [x] **Slice 1 — shaders to disk.** `shaders/` directory with the two
-    existing programs as `.vert`/`.frag` files (one program per base
-    name); `#version 430` moves into the files; loader reads
-    `<exe-dir>/shaders/...` with a `DEMO_SOURCE_DIR` fallback baked in by
-    CMake; missing/unreadable file = clear error naming the path
-    attempted. `shaders.hh` deleted; ImGui backend init gets the version
-    string from a shared constant. Behaviour-neutral: same programs, same
-    look.
+  - [x] **Slice 1 — shaders to disk.** Landed in `2d6f7dc`: `shaders/`
+    directory with the two existing programs as `.vert`/`.frag` files;
+    `#version 430 core` inside each file; `src/shaders.{hh,cc}` resolves
+    `<exe-dir>/shaders/` first, then `DEMO_SHADERS_DIR` (baked by CMake);
+    missing file throws naming every path tried; CMake copies `shaders/`
+    next to the binary (POST_BUILD). Verified: zero warnings, selftest
+    PASSED, missing-file path exits 1. Gotcha found: SDL3's
+    `SDL_GetBasePath()` returns SDL's internal cache — never `SDL_free()`
+    it (verified against SDL_filesystem.c in the pinned 3.4.22 source).
   - [ ] **Slice 2 — lighting.** Vertex layout grows normals (decide:
     extend to pos+normal+colour, or per-shader layouts); new lit shader
     (directional + ambient, uniform light direction/colour) as files from

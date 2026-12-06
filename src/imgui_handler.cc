@@ -149,6 +149,17 @@ void ImGuiHandler::present_colour_window(const SceneView &scene) {
     // the w is left untouched).
     ImGui::ColorEdit3("background colour", (float *)&this->background_colour);
 
+    // Lighting controls (the lit shader; the other two shaders ignore the
+    // light uniforms, so editing them is harmless there). The light
+    // direction is the direction the light *travels* — the fragment shader
+    // negates it for the dot product with the normal.
+    ImGui::Separator();
+    ImGui::Text("Lighting");
+    ImGui::SliderFloat3("light direction", (float *)&this->light_direction,
+                        -1.0f, 1.0f);
+    ImGui::ColorEdit3("light colour", (float *)&this->light_colour);
+    ImGui::ColorEdit3("ambient colour", (float *)&this->ambient_colour);
+
     // The polygon-colour controls only make sense for the solid-colour
     // shader; the vertex-colour shader takes its colours from the mesh.
     if (this->renderer_->current_shader ==
@@ -253,6 +264,9 @@ void ImGuiHandler::present_shader_window() {
     if (ImGui::Button("Vertex colour shader")) {
         this->renderer_->current_shader =
             &this->renderer_->vertex_colour_shader;
+    }
+    if (ImGui::Button("Lit shader")) {
+        this->renderer_->current_shader = &this->renderer_->lit_shader;
     }
 
     ImGui::End();

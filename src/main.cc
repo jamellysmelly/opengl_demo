@@ -227,7 +227,7 @@ static int run_selftest() {
 
     const PolygonType polygons[] = {PolygonType::Triangle, PolygonType::Square,
                                     PolygonType::Cube};
-    // Every combination the demo can present: three polygons, two shaders,
+    // Every combination the demo can present: three polygons, three shaders,
     // three rotation axes.
     const glm::vec3 axes[] = {CameraAxis::X, CameraAxis::Y, CameraAxis::Z};
 
@@ -237,7 +237,8 @@ static int run_selftest() {
     for (int frame = 0; frame < 5; ++frame) {
         for (const ShaderProgram *shader :
              {&demo->renderer.vertex_colour_shader,
-              &demo->renderer.solid_colour_shader}) {
+              &demo->renderer.solid_colour_shader,
+              &demo->renderer.lit_shader}) {
             demo->renderer.current_shader = shader;
             for (auto polygon : polygons) {
                 demo->polygon.current_polygon = polygon;

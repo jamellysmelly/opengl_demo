@@ -53,6 +53,9 @@ void Renderer::init() {
     this->solid_colour_shader = ShaderProgram(
         "solid_colour", load_shader_file("solid_colour.vert"),
         load_shader_file("solid_colour.frag"));
+    this->lit_shader =
+        ShaderProgram("lit", load_shader_file("lit.vert"),
+                      load_shader_file("lit.frag"));
     this->current_shader = &this->vertex_colour_shader;
 }
 
@@ -76,7 +79,11 @@ void Renderer::begin_frame(const glm::vec4 &background_colour) {
 }
 
 void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
-                    const glm::vec4 &solid_colour) {
+                    const glm::mat4 &model_view,
+                    const glm::vec4 &solid_colour,
+                    const glm::vec3 &light_direction,
+                    const glm::vec3 &light_colour,
+                    const glm::vec3 &ambient_colour) {
     // Check the shader *before* touching any GL state: the pointer is a raw
     // pointer that could in principle be null, and an unloaded program
     // (id 0) would make glUseProgram a silent no-op. Binding/uploading the
@@ -95,21 +102,28 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
     // hint says exactly that), so re-uploading every frame would
     // reallocate the buffer store for nothing. The attribute pointers are
     // part of the VAO state, so they only need setting alongside the upload.
-    // (24 bytes per vertex: 6 floats x 4 bytes = position + colour.)
+    // (36 bytes per vertex: 9 floats x 4 bytes = position + normal + colour.)
     const int polygon_id = mesh.polygon_id;
     if (this->uploaded_polygon_ != polygon_id) {
         glBufferData(GL_ARRAY_BUFFER,
-                     static_cast<GLsizeiptr>(mesh.vertex_count * 24),
+                     static_cast<GLsizeiptr>(mesh.vertex_count * 36),
                      mesh.vertices, GL_STATIC_DRAW);
 
-        // Attribute 0: position (3 floats), stride 24, offset 0.
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+        // Attribute 0: position (3 floats), stride 36, offset 0.
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
                               (void *)0);
         glEnableVertexAttribArray(0);
-        // Attribute 1: colour (3 floats), stride 24, offset 12.
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+        // Attribute 1: normal (3 floats), stride 36, offset 12. The
+        // unlit shaders don't declare this attribute; an enabled array no
+        // active program reads is harmless (GL only fetches what a program
+        // uses), so one upload layout serves every shader.
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
                               (void *)(3 * sizeof(float)));
         glEnableVertexAttribArray(1);
+        // Attribute 2: colour (3 floats), stride 36, offset 24.
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
+                              (void *)(6 * sizeof(float)));
+        glEnableVertexAttribArray(2);
 
         this->uploaded_polygon_ = polygon_id;
     }
@@ -125,6 +139,20 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
             this->solid_colour_shader.uniform_location("solid_colour");
         glUniform3f(colour_index, solid_colour.x, solid_colour.y,
                     solid_colour.z);
+    } else if (this->current_shader == &this->lit_shader) {
+        // The lit shader transforms normals with the model-view matrix and
+        // shades with the light's direction and colours. The light
+        // direction is the direction the light *travels* (eye space); the
+        // fragment shader negates it for the dot product.
+        glUniformMatrix4fv(
+            this->lit_shader.uniform_location("model_view"), 1, GL_FALSE,
+            glm::value_ptr(model_view));
+        glUniform3f(this->lit_shader.uniform_location("light_direction"),
+                    light_direction.x, light_direction.y, light_direction.z);
+        glUniform3f(this->lit_shader.uniform_location("light_colour"),
+                    light_colour.x, light_colour.y, light_colour.z);
+        glUniform3f(this->lit_shader.uniform_location("ambient_colour"),
+                    ambient_colour.x, ambient_colour.y, ambient_colour.z);
     }
 
     // Draw all the mesh's vertices as triangles (no indices: the data is

@@ -27,8 +27,10 @@
 // The supported polygon types.
 enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };
 
-// All vertices are interleaved as 3 position floats + 3 colour floats
-// (stride of 24 bytes, position offset 0, colour offset 12).
+// All vertices are interleaved as 3 position floats + 3 normal floats +
+// 3 colour floats (stride of 36 bytes; position offset 0, normal offset
+// 12, colour offset 24). The normal feeds the lit shader (Phase 2); the
+// other two shaders ignore it (an unused attribute is harmless).
 struct MeshData {
     const float *vertices = nullptr;
     uint32_t vertex_count = 0;
@@ -40,65 +42,76 @@ struct MeshData {
 
 class Polygon {
   public:
-    // Interleaved (position, colour) triangle data. The tables below are
-    // hand-aligned into readable columns; keep them that way.
-    static constexpr float triangle_vertices[18] = {
-        // Position         // Colour
-        0.5f,  0.5f,  0.0f, 1.0f, 0.0f, 0.0f, // Top right
-        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Bottom left
-        -0.5f, 0.5f,  0.0f, 0.0f, 0.0f, 1.0f, // Top left
+    // Interleaved (position, normal, colour) triangle data. The tables below
+    // are hand-aligned into readable columns; keep them that way.
+    static constexpr float triangle_vertices[27] = {
+        // Position          // Normal           // Colour
+        0.5f,  0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, // Top right
+        -0.5f, 0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, // Top left
+        -0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, // Bottom left
     };
 
     // The square as two triangles.
-    static constexpr float square_vertices[36] = {
-        // Position         // Colour
-        0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f,   // Top right
-        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Bottom left
-        -0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f,  // Top left
-        0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f,   // Top right
-        -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // Bottom left
-        0.5f, -0.5f, 0.0f, 0.0f, 0.0f, 1.0f,  // Bottom right
+    static constexpr float square_vertices[54] = {
+        // Position          // Normal           // Colour
+        0.5f,  0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, // Top right
+        -0.5f, 0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, // Top left
+        -0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, // Bottom left
+        0.5f,  0.5f,  0.0f,  0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, // Top right
+        -0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, // Bottom left
+        0.5f,  -0.5f, 0.0f,  0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, // Bottom right
     };
 
-    // The cube as 12 triangles (2 per face).
-    static constexpr float cube_vertices[216] = {
-        // Position          // Colour
-        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, // Front
-        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, -0.5f, -0.5f, 1.0f, 1.0f, 0.0f,
-        0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
-        0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        -0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
-        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f,
-        0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
-        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
-        -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
-        0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f,
-        -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
-        0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f
+    // The cube as 12 triangles (position, normal, colour per vertex).
+    static constexpr float cube_vertices[324] = {
+        // front (+z)
+         -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,
+        // front (+z)
+         -0.5f,  -0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  1.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,
+         -0.5f,   0.5f,   0.5f,   0.0f,   0.0f,   1.0f,  0.0f,  1.0f,  1.0f,
+        // back (-z)
+          0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,
+         -0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  1.0f,  0.0f,
+         -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,
+        // back (-z)
+          0.5f,  -0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  0.0f,
+         -0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  0.0f,  0.0f,  1.0f,
+          0.5f,   0.5f,  -0.5f,   0.0f,   0.0f,  -1.0f,  1.0f,  0.0f,  1.0f,
+        // right (+x)
+          0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,
+          0.5f,  -0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,
+        // right (+x)
+          0.5f,  -0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  1.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  0.0f,  1.0f,
+          0.5f,   0.5f,   0.5f,   1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+        // left (-x)
+         -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,
+         -0.5f,  -0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  0.0f,
+         -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,
+        // left (-x)
+         -0.5f,  -0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  0.0f,
+         -0.5f,   0.5f,   0.5f,  -1.0f,   0.0f,   0.0f,  1.0f,  0.0f,  1.0f,
+         -0.5f,   0.5f,  -0.5f,  -1.0f,   0.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+        // top (+y)
+         -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  1.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,
+        // top (+y)
+         -0.5f,   0.5f,   0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
+          0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,
+         -0.5f,   0.5f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  1.0f,
+        // bottom (-y)
+         -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  0.0f,
+          0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+        // bottom (-y)
+         -0.5f,  -0.5f,  -0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  0.0f,
+          0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  0.0f,  1.0f,  1.0f,
+         -0.5f,  -0.5f,   0.5f,   0.0f,  -1.0f,   0.0f,  1.0f,  0.0f,  1.0f,
     };
 
     // Returns the mesh data for the current polygon type.

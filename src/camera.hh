@@ -59,6 +59,13 @@ class Camera {
     glm::mat4 update_matrix(int32_t window_width, int32_t window_height,
                             bool auto_rotate);
 
+    // The model-view matrix from the last update_matrix() call (translation
+    // and rotation only, no scale). The lit shader transforms its normals
+    // with this matrix's upper-left 3x3; with no scale involved, that is
+    // the correct normal transform (no inverse-transpose needed). Returns
+    // the identity before the first update_matrix() call.
+    const glm::mat4 &model_view() const { return this->model_view_; }
+
   private:
     glm::mat4 projection_ = glm::mat4(1.0f);
     glm::mat4 model_view_ = glm::mat4(1.0f);

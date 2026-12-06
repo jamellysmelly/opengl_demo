@@ -16,7 +16,7 @@
  */
 
 // The rendering layer: owns the GL resources (the vertex array / buffer
-// objects and the two shader programs, compiled from the shaders/ files on
+// objects and the shader programs, compiled from the shaders/ files on
 // disk), the per-mesh upload cache, and the draw calls. It knows nothing
 // about SDL, the window, the scene, or the GUI — it draws what it is told
 // onto whatever context Platform made current.
@@ -33,14 +33,15 @@
 // and must also run with a live context (Engine orders that explicitly).
 class Renderer {
   public:
-    // The two shader programs the demo renders with, and the one currently
+    // The shader programs the demo renders with, and the one currently
     // in use. current_shader is a raw pointer into these members, valid for
     // the Renderer's lifetime; callers check loaded() before use.
     ShaderProgram vertex_colour_shader;
     ShaderProgram solid_colour_shader;
+    ShaderProgram lit_shader;
     const ShaderProgram *current_shader = nullptr;
 
-    // Creates the VAO/VBO and compiles/links both shader programs. Throws
+    // Creates the VAO/VBO and compiles/links the shader programs. Throws
     // std::runtime_error on any failure (the GL message is in the error
     // text). Must be called with a live GL context.
     void init();
@@ -64,11 +65,16 @@ class Renderer {
     // std::runtime_error if no shader program is loaded (checked before any
     // GL state is touched, so a failed draw never leaves half-set state).
     //
-    // mvp has already been computed by the camera and is uploaded here
-    // alongside the mesh's own uniforms (solid colour, for the solid-colour
-    // shader), so the draw is one self-contained call.
+    // mvp and model_view have already been computed by the camera and are
+    // uploaded here alongside the mesh's own uniforms (solid colour for the
+    // solid-colour shader; light direction/colour and ambient colour for the
+    // lit shader), so the draw is one self-contained call. model_view is
+    // only read by the lit shader (it transforms normals with it); the
+    // other shaders ignore it.
     void draw(const MeshData &mesh, const glm::mat4 &mvp,
-              const glm::vec4 &solid_colour);
+              const glm::mat4 &model_view, const glm::vec4 &solid_colour,
+              const glm::vec3 &light_direction, const glm::vec3 &light_colour,
+              const glm::vec3 &ambient_colour);
 
   private:
     // The vertex array and buffer objects the meshes draw from.
