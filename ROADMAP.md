@@ -23,7 +23,7 @@ records what changed.
 
 ## Phases
 
-### Phase 1 — Layer split (no new features)  ← current milestone
+### Phase 1 — Layer split (no new features)  ✓ done (`72249f4`, v0.2.0)
 
 Split the monolithic `Engine` into layers, changing no observable behaviour:
 
@@ -41,6 +41,12 @@ Split the monolithic `Engine` into layers, changing no observable behaviour:
 
 Acceptance: identical CLI + selftest behaviour, zero warnings, clang-format
 clean, no `Engine*` passed to Camera/Polygon. Milestone version **v0.2.0**.
+
+Result (2026-12-05, `72249f4`): all criteria met. One deviation from the
+plan above: ImGuiHandler does *not* keep an `Engine&` — it takes
+`Platform*`/`Renderer*` at init, a `SceneView{polygon, camera}` per frame,
+and `should_run` as an out-pointer, so the tools layer has no dependency on
+the orchestrator at all (the Phase 3 decoupling work is already subsumed).
 
 ### Phase 2 — Assets + lighting
 
