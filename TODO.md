@@ -34,8 +34,8 @@ is open — never a changelog.
 - **Visual-bug fix: floor-aware camera clamp + back-face culling + far
   plane** (in flight 2026-12-06; directive from the 13:29 video: "get rid
   of these visual bugs — the user should not be able to see underneath the
-  floor", plus the floor's edges vanishing when zoomed out). **Pickup point
-  for the next session.** Design settled (clamp + culling + far plane, all
+  floor", plus the floor's edges vanishing when zoomed out). **Work
+  hasn't started yet.** Design settled (clamp + culling + far plane, all
   three; no code written yet). What the video shows and what the code
   confirms:
   1. **Under-floor camera** (~32 s mark): pitch can go to -89°, so at
