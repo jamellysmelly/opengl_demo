@@ -43,8 +43,9 @@ class Renderer;
 
 // The scene objects the GUI edits, passed in per frame by the Engine (which
 // owns them). A narrow view — not the Engine — so the tools layer does not
-// depend on the orchestrator. The pointers are valid for the duration of
-// the present_imgui() call.
+// depend on the orchestrator. The pointers are the Engine's members, so
+// they stay valid for the Engine's whole lifetime (well beyond any single
+// present_imgui() call).
 struct SceneView {
     Polygon *polygon = nullptr;
     Camera *camera = nullptr;
