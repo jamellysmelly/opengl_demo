@@ -19,6 +19,8 @@
 
 #include "includes.hh"
 
+#include <type_traits> // std::extent_v (the binding-table row-count static_assert)
+
 // The input layer (Phase 4): named actions built from the *polled* state of
 // two devices — the keyboard and the gamepad. The game asks "is MoveForward
 // down?" — never "was scancode 51 pressed?" — so the binding table below is
@@ -27,10 +29,11 @@
 // keys), the pad binds Xbox-layout buttons (A jumps, B restarts, X toggles
 // the GUI, Y the view mode, Start the quit menu, the D-pad walks), and an
 // action is down while any of its bindings is active — so either device
-// alone drives every action, and both together simply OR. Escape is the one
-// exception: the keyboard's quit key arrives as a Platform *event* (the
-// Engine toggles the quit menu on it directly), while the pad's Start binds
-// here like every other button. Pure state: no GL, no
+// alone drives every action, and both together simply OR. Two actions are
+// keyboard-only on the pad side: QuitMenu (Escape arrives as a Platform
+// *event* — the Engine toggles the quit menu on it directly — while the
+// pad's Start binds here like every other button) and ReloadAssets (F5;
+// Start used to reload, but it is the quit menu now). Pure state: no GL, no
 // Engine knowledge, no SDL events (the keyboard is polled with
 // SDL_GetKeyboardState, the pad with SDL_GetGamepadButton — the right tools
 // for held movement; ImGui sees the events separately through the
@@ -127,7 +130,8 @@ class Input {
     // The bound scancodes per action (the keyboard half of the binding
     // table). SDL3's keyboard state array is indexed by SDL_Scancode; WASD
     // and the arrows are both bound so either hand position works. The
-    // array is parallel to InputAction (one row per action; -1 = unbound).
+    // array is parallel to InputAction (one row per action;
+    // SDL_SCANCODE_UNKNOWN = unbound).
     static constexpr SDL_Scancode keys[][2] = {
         {SDL_SCANCODE_W, SDL_SCANCODE_UP},   // MoveForward
         {SDL_SCANCODE_S, SDL_SCANCODE_DOWN}, // MoveBack
@@ -149,7 +153,8 @@ class Input {
     // toggles the view mode, Start opens the quit menu, and the D-pad
     // walks. Parallel to InputAction, like keys[];
     // SDL_GAMEPAD_BUTTON_INVALID (-1) = unbound. Every action the keyboard
-    // has, the pad has too.
+    // has, the pad has too — except ReloadAssets (F5 is keyboard-only;
+    // Start is the quit menu now).
     static constexpr SDL_GamepadButton buttons[][2] = {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_INVALID},
         {SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_INVALID},
@@ -157,10 +162,30 @@ class Input {
         {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_INVALID},
         {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_INVALID}, // B: restart
         {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_INVALID}, // A: jump
-        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_INVALID}, // Start: quit menu
+        {SDL_GAMEPAD_BUTTON_INVALID,
+         SDL_GAMEPAD_BUTTON_INVALID}, // ReloadAssets: keyboard-only (F5), like
+                                      // QuitMenu below — the pad has no reload
         {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_INVALID}, // Y: view
         {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_INVALID}, // X: GUI
+        {SDL_GAMEPAD_BUTTON_START,
+         SDL_GAMEPAD_BUTTON_INVALID}, // QuitMenu: Start opens the quit menu
     };
+
+    // Compile-time guard: buttons[] (and keys[]) must stay exactly one row
+    // per InputAction. The sampling loop in input.cc indexes both up to
+    // QuitMenu, so a short table reads past the end into adjacent .rodata —
+    // which once made QuitMenu silently sample whatever zero byte followed
+    // the table (zero = SDL_GAMEPAD_BUTTON_SOUTH, so every A press also
+    // toggled the pause menu). A missing row is a silent, layout-dependent
+    // bug; this turns it into a build error instead.
+    static_assert(std::extent_v<decltype(buttons)> ==
+                      static_cast<size_t>(InputAction::QuitMenu) + 1,
+                  "buttons[] must have one row per InputAction (see the "
+                  "comment above the table)");
+    static_assert(std::extent_v<decltype(keys)> ==
+                      static_cast<size_t>(InputAction::QuitMenu) + 1,
+                  "keys[] must have one row per InputAction (see the comment "
+                  "above the table)");
 
     // The current state of each action, one bool per enum value, refreshed
     // by update().
