@@ -181,7 +181,8 @@ add_executable(demo
     src/camera.cc
     src/polygon.cc
     src/imgui_handler.cc
-    src/shader_program.cc)
+    src/shader_program.cc
+    src/shaders.cc)
 
 target_link_libraries(demo PRIVATE
     SDL3::SDL3
@@ -212,6 +213,22 @@ target_compile_definitions(demo PRIVATE DEMO_BUILD_TYPE="${_demo_build_type}")
 # (non-glibc system, or the probe could not run), and main.cc's --version
 # output skips the "Requires: glibc" line then.
 target_compile_definitions(demo PRIVATE DEMO_GLIBC_VERSION="${_glibc_version}")
+
+# The shaders/ directory in the source tree, baked in so the binary can find
+# its shader files when run straight from the build tree (the primary
+# resolution path is the directory next to the executable — see
+# src/shaders.cc).
+target_compile_definitions(demo PRIVATE
+    DEMO_SHADERS_DIR="${CMAKE_SOURCE_DIR}/shaders")
+
+# Copy the shader files next to the binary, so build/demo finds them (and a
+# future `cp demo other-machine` carries its shaders along). POST_BUILD keeps
+# this out of the compile steps; the shaders change rarely, so the copy is
+# cheap enough to run every build.
+add_custom_command(TARGET demo POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/shaders" "${CMAKE_BINARY_DIR}/shaders"
+    COMMENT "Copying shaders/ next to the binary")
 
 # Warnings for the demo. -Wall -Wextra are GCC/Clang flags; MSVC has its own
 # (/W4 etc.) and would treat the unknown flags as errors under /WX, so they

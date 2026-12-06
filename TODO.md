@@ -11,23 +11,31 @@ is open — never a changelog.
 
 ## In focus
 
-_(Nothing in progress — the list is empty by definition; if this section
-ever holds more than one topic, one of them should be finished or
-parked.)_
+- **Phase 2 — assets + lighting** (the ROADMAP.md milestone; scope below).
+  Decided 2026-12-05: slice order **shaders → lighting → textures +
+  materials**; asset resolution **exe-dir first, build-time source-tree
+  fallback**; texture loader **stb_image** (nothings/stb), pinned like the
+  other deps. Ground rules: readability first, zero-warning builds,
+  rebuild + `--selftest` after every change, commit early and often.
 
-## Next up
-
-- **Phase 2 — assets + lighting** (the next ROADMAP.md milestone; start
-  here when picking the project back up). Scope per ROADMAP.md: texture
-  loading (single-header loader, pinned via `cmake/deps.cmake` +
-  `scripts/update_deps.py` like the other deps), materials, directional +
-  ambient lighting, and shaders moving from C++ strings to files on disk
-  with a clear error when missing (no hot-reload yet). Ground rules that
-  carry over from Phase 1: readability first, zero-warning builds, rebuild
-  + `--selftest` after every change, commit early and often. First step
-  when starting: read ROADMAP.md's Phase 2 section, then pick the smallest
-  slice (likely: the pinned texture-loader dependency + one textured mesh)
-  and expand it into sub-steps here before writing code.
+  - [x] **Slice 1 — shaders to disk.** `shaders/` directory with the two
+    existing programs as `.vert`/`.frag` files (one program per base
+    name); `#version 430` moves into the files; loader reads
+    `<exe-dir>/shaders/...` with a `DEMO_SOURCE_DIR` fallback baked in by
+    CMake; missing/unreadable file = clear error naming the path
+    attempted. `shaders.hh` deleted; ImGui backend init gets the version
+    string from a shared constant. Behaviour-neutral: same programs, same
+    look.
+  - [ ] **Slice 2 — lighting.** Vertex layout grows normals (decide:
+    extend to pos+normal+colour, or per-shader layouts); new lit shader
+    (directional + ambient, uniform light direction/colour) as files from
+    slice 1; GUI toggles lighting on/off. Mesh tables gain normals.
+  - [ ] **Slice 3 — textures + materials.** Pin stb_image in
+    `cmake/deps.cmake` + `scripts/update_deps.py`; UVs in the vertex
+    data; `Material` (base colour, optional texture); textured shader +
+    texture upload/caching in Renderer; one sample texture shipped in
+    `assets/textures/` (copied next to the binary by CMake); selftest
+    covers texture load failure path.
 
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 

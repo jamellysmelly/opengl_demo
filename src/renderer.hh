@@ -16,9 +16,10 @@
  */
 
 // The rendering layer: owns the GL resources (the vertex array / buffer
-// objects and the two shader programs), the per-mesh upload cache, and the
-// draw calls. It knows nothing about SDL, the window, the scene, or the GUI
-// — it draws what it is told onto whatever context Platform made current.
+// objects and the two shader programs, compiled from the shaders/ files on
+// disk), the per-mesh upload cache, and the draw calls. It knows nothing
+// about SDL, the window, the scene, or the GUI — it draws what it is told
+// onto whatever context Platform made current.
 
 #pragma once
 

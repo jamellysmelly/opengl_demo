@@ -88,8 +88,8 @@ inline constexpr int OPENGL_MINOR_VERSION = 6;
 inline constexpr int OPENGL_MIN_MAJOR_VERSION = 4;
 inline constexpr int OPENGL_MIN_MINOR_VERSION = 3;
 
-// GLSL source version string matching the minimum supported core profile.
-// A std::string (not string_view) because the shader sources in shaders.hh
-// concatenate it with more literals at static-init time, which needs
-// std::string's operator+.
-inline const std::string glsl_version_string = "#version 430\n";
+// The GLSL version directive the shader files start with (the shaders/
+// sources each open with "#version 430 core"; this constant exists for the
+// ImGui OpenGL3 backend, which is told the same version at init). Kept in
+// sync with the shader files by hand — there are four of them.
+inline constexpr std::string_view glsl_version_directive = "#version 430 core\n";

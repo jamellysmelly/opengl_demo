@@ -19,47 +19,19 @@
 
 #include "includes.hh"
 
-// The GLSL source for the demo's two shader programs, as C++ string literals:
-// "vertex_colour" (per-vertex colour) and "solid_colour" (one uniform
-// colour). Each is a vertex + fragment pair; ShaderProgram compiles and
-// links them (see shader_program.hh).
+// Loads the GLSL shader files the demo renders with. The sources live in the
+// shaders/ directory next to the executable (shaders.hh is gone: the
+// programs are files on disk, not C++ strings).
+//
+// Resolution order (first hit wins):
+//   1. <executable directory>/shaders/<name>
+//   2. <source tree>/shaders/<name> (DEMO_SOURCE_DIR, baked in by CMake;
+//      lets the binary run from the build tree without copying shaders)
+//
+// A missing or unreadable file throws std::runtime_error naming every path
+// that was tried, so a broken install says exactly what to fix.
 
-// Vertex shader: passes per-vertex colour through to the fragment shader.
-inline const std::string vertex_colour_vertex_shader_source = //
-    glsl_version_string +                                     //
-    "layout (location = 0) in vec3 pos;\n"                    //
-    "layout (location = 1) in vec3 color;\n"                  //
-    "uniform mat4 MVP;\n"                                     //
-    "out vec3 vertexColor;\n"                                 //
-    "void main() {\n"                                         //
-    "    vertexColor = color;\n"                              //
-    "    gl_Position = MVP * vec4(pos, 1.00f);\n"             //
-    "}\n";
-
-inline const std::string vertex_colour_fragment_shader_source = //
-    glsl_version_string +                                       //
-    "in vec3 vertexColor;\n"                                    //
-    "out vec4 out_color;\n"                                     //
-    "void main() {\n"                                           //
-    "    out_color = vec4(vertexColor, 1.00f);\n"               //
-    "}\n";
-
-// Vertex shader: uses a single solid colour passed as a uniform.
-inline const std::string solid_colour_vertex_shader_source = //
-    glsl_version_string +                                    //
-    "layout (location = 0) in vec3 pos;\n"                   //
-    "uniform mat4 MVP;\n"                                    //
-    "uniform vec3 solid_colour;\n"                           //
-    "out vec3 color;\n"                                      //
-    "void main() {\n"                                        //
-    "    color = solid_colour;\n"                            //
-    "    gl_Position = MVP * vec4(pos, 1.00f);\n"            //
-    "}\n";
-
-inline const std::string solid_colour_fragment_shader_source = //
-    glsl_version_string +                                      //
-    "in vec3 color;\n"                                         //
-    "out vec4 out_color;\n"                                    //
-    "void main() {\n"                                          //
-    "    out_color = vec4(color, 1.00f);\n"                    //
-    "}\n";
+// Reads one shader file and returns its full contents. `name` is a bare
+// file name (e.g. "vertex_colour.vert"). Throws std::runtime_error when no
+// candidate path could be read.
+std::string load_shader_file(const std::string &name);

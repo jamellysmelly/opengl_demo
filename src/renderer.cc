@@ -44,14 +44,15 @@ void Renderer::init() {
             ", GL error " + std::to_string(gen_error) + ")");
     }
 
-    // Compile and link the shader programs, then default to the
-    // vertex-colour one.
-    this->vertex_colour_shader =
-        ShaderProgram("vertex_colour", vertex_colour_vertex_shader_source,
-                      vertex_colour_fragment_shader_source);
-    this->solid_colour_shader =
-        ShaderProgram("solid_colour", solid_colour_vertex_shader_source,
-                      solid_colour_fragment_shader_source);
+    // Compile and link the shader programs from their files on disk (the
+    // shaders/ directory; see shaders.hh for the resolution order), then
+    // default to the vertex-colour one.
+    this->vertex_colour_shader = ShaderProgram(
+        "vertex_colour", load_shader_file("vertex_colour.vert"),
+        load_shader_file("vertex_colour.frag"));
+    this->solid_colour_shader = ShaderProgram(
+        "solid_colour", load_shader_file("solid_colour.vert"),
+        load_shader_file("solid_colour.frag"));
     this->current_shader = &this->vertex_colour_shader;
 }
 

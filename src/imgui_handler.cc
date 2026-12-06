@@ -62,7 +62,7 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
         throw std::runtime_error(
             std::string("ImGui SDL3 backend init failed: ") + SDL_GetError());
     }
-    if (!ImGui_ImplOpenGL3_Init(glsl_version_string.c_str())) {
+    if (!ImGui_ImplOpenGL3_Init(glsl_version_directive.data())) {
         throw std::runtime_error(std::string("ImGui OpenGL3 backend init "
                                              "failed: ") +
                                  SDL_GetError());
