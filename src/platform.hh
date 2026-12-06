@@ -64,8 +64,9 @@ class Platform {
     // the same cycle (the run is ending either way).
     Event poll_events();
 
-    // Queries the window's current drawable (pixel) size — the size to
-    // render at, high-DPI handled — for width()/height() to report.
+    // Queries the window's current drawable (pixel) size and points the GL
+    // viewport at it — the size to render at, high-DPI handled. Must run
+    // once per frame before any rendering.
     void update_window_size();
     int32_t width() const { return this->win_w_; }
     int32_t height() const { return this->win_h_; }
