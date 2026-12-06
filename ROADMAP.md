@@ -79,7 +79,8 @@ splitting into an `engine` lib + `game` executable to make the seam explicit.
 
 ## Governance
 
-- Every phase boundary: bump the milestone version and note the phase here.
+- Every phase boundary: bump the milestone version (tag + GitHub release)
+  and note the phase here. v0.2.0 is tagged and released (2026-12-06).
 - Dependency policy unchanged: pinned tarballs + `scripts/update_deps.py` +
   `check-deps` CI. New deps (e.g. a texture loader) follow the same rule.
 - Comment style and the "stale comments are bugs" rule apply to all new code.
