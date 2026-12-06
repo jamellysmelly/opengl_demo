@@ -134,4 +134,14 @@ target_link_libraries(demo PRIVATE
     OpenGL::GL
     Threads::Threads)
 
+# The build type, for the --version output. Multi-config generators
+# (Visual Studio, Xcode) leave CMAKE_BUILD_TYPE empty at configure time, in
+# which case --version reports "unspecified".
+if(CMAKE_BUILD_TYPE)
+    set(_demo_build_type "${CMAKE_BUILD_TYPE}")
+else()
+    set(_demo_build_type "unspecified")
+endif()
+target_compile_definitions(demo PRIVATE DEMO_BUILD_TYPE="${_demo_build_type}")
+
 target_compile_options(demo PRIVATE -Wall -Wextra)

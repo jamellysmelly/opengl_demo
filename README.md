@@ -42,7 +42,7 @@ are compile guards; they are not actively tested as targets.
 * **F11** – toggle fullscreen.
 * **Mouse / GUI** – everything else is driven from the ImGui windows.
 * **Gamepad** – navigate the GUI; a gamepad is detected on connect.
-* **`./build/demo --version`** (or `-v`) – print the version and exit.
+* **`./build/demo --version`** (or `-v`) – print the version, how the binary was built, and the dependency versions it was compiled against.
 
 ## Screenshots
 ![image](https://github.com/jamellysmelly/opengl_demo/assets/112916146/e4746ba1-e552-4a47-a18f-39f5be4f8746)

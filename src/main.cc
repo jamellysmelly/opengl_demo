@@ -25,6 +25,84 @@
 #include <cstring>
 #include <string>
 
+// The build type for the --version output (set by CMakeLists.txt; the
+// fallback keeps the file compilable outside the CMake build).
+#ifndef DEMO_BUILD_TYPE
+#define DEMO_BUILD_TYPE "unspecified"
+#endif
+
+// The compiler that built this binary, as a string.
+static std::string compiler_id() {
+#if defined(_MSC_VER)
+    return "MSVC " + std::to_string(_MSC_FULL_VER);
+#elif defined(__clang__)
+    return std::string("Clang ") + __VERSION__;
+#elif defined(__GNUC__)
+    return std::string("GCC ") + __VERSION__;
+#else
+    // Any other compiler that defines __VERSION__.
+    return __VERSION__;
+#endif
+}
+
+// The C++ standard the compiler was invoked with, as a string.
+static std::string cpp_standard() {
+#if __cplusplus >= 202302L
+    return "C++23";
+#elif __cplusplus >= 202002L
+    return "C++20";
+#elif __cplusplus >= 201703L
+    return "C++17";
+#else
+    return "C++ (unknown)";
+#endif
+}
+
+// The operating system and architecture this binary was built for.
+static std::string platform_id() {
+#if defined(__linux__)
+    const char *os = "Linux";
+#elif defined(__APPLE__)
+    const char *os = "macOS";
+#elif defined(_WIN32)
+    const char *os = "Windows";
+#else
+    const char *os = "unknown OS";
+#endif
+#if defined(__x86_64__) || defined(_M_X64)
+    const char *arch = "x86_64";
+#elif defined(__aarch64__) || defined(_M_ARM64)
+    const char *arch = "arm64";
+#elif defined(__i386__) || defined(_M_IX86)
+    const char *arch = "x86";
+#else
+    const char *arch = "unknown arch";
+#endif
+    return std::string(os) + " " + arch;
+}
+
+// The full --version output: the demo version, how the binary was built,
+// and the exact dependency versions it was compiled against. The dependency
+// versions come from the dependencies' own headers, so this reports what
+// actually got built (it follows scripts/update_deps.py automatically).
+static void print_version() {
+    std::cout << demo_version << std::endl;
+    std::cout << "Built with: " << compiler_id() << " (" << cpp_standard()
+              << ", " << DEMO_BUILD_TYPE << ") on " << platform_id()
+              << std::endl;
+    std::cout << "Dependencies: SDL3 "
+              << SDL_MAJOR_VERSION << "." << SDL_MINOR_VERSION << "."
+              << SDL_MICRO_VERSION << ", GLAD " << GLAD_GENERATOR_VERSION
+              << ", GLM " << GLM_VERSION_MAJOR << "." << GLM_VERSION_MINOR
+              << "." << GLM_VERSION_PATCH << ", Dear ImGui " << IMGUI_VERSION
+              << std::endl;
+    std::cout << "OpenGL: " << OPENGL_MAJOR_VERSION << "."
+              << OPENGL_MINOR_VERSION << " core profile requested ("
+              << OPENGL_MIN_MAJOR_VERSION << "."
+              << OPENGL_MIN_MINOR_VERSION
+              << " or newer accepted)" << std::endl;
+}
+
 // Renders one full frame (scene + GUI) for the current engine state, in the
 // fixed order the frame must happen: input, state, 3D scene, GUI, present.
 static void render_one_frame(Engine *demo) {
@@ -145,7 +223,7 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--version") == 0 ||
             std::strcmp(argv[i], "-v") == 0) {
-            std::cout << demo_version << std::endl;
+            print_version();
             return 0;
         }
     }
