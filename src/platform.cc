@@ -83,6 +83,15 @@ void Platform::update_window_size() {
     // Query the current drawable size (this is the pixel size, so high-DPI
     // is handled correctly).
     SDL_GetWindowSizeInPixels(this->window, &this->win_w_, &this->win_h_);
+
+    // Point the GL viewport at the drawable. This is the one GL call in the
+    // platform layer: the viewport is a property of the window's drawable,
+    // so it belongs next to the query that refreshes it (and the Renderer
+    // stays free of window-size knowledge). Without it the viewport keeps
+    // whatever the driver defaulted to — on high-DPI setups that is the
+    // full-resolution framebuffer, not the drawable, and the scene renders
+    // squashed.
+    glViewport(0, 0, this->win_w_, this->win_h_);
 }
 
 bool Platform::set_swap_interval(int interval) {
