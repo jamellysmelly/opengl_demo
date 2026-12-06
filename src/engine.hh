@@ -22,6 +22,7 @@
 #include "camera.hh"
 #include "entity.hh"
 #include "imgui_handler.hh"
+#include "input.hh"
 #include "platform.hh"
 #include "polygon.hh"
 #include "renderer.hh"
@@ -47,6 +48,7 @@ class Engine {
     Renderer renderer{};
     Scene scene{};
     Camera camera{};
+    Input input{};
     ImGuiHandler imgui_handler{};
 
     // Initializes the Platform and Renderer, wires the event listener and
@@ -67,12 +69,24 @@ class Engine {
     Engine &operator=(const Engine &) = delete;
 
     // Renders one full frame in the fixed order the frame must happen:
-    // input, state, 3D scene, GUI, present, frame limit. Called once per
-    // iteration of the main loop. Throws std::runtime_error if the
-    // Renderer has no usable shader program.
+    // input, fixed update, state, 3D scene, GUI, present, frame limit.
+    // Called once per iteration of the main loop. Throws
+    // std::runtime_error if the Renderer has no usable shader program.
     void render_one_frame();
 
   private:
+    // Advances the fixed-timestep simulation: samples the wall clock, runs
+    // as many fixed updates as the accumulated time allows (capped so a
+    // stall cannot spawn an update avalanche). The render interpolates
+    // between simulated states in the game slice; nothing consumes that
+    // yet, so there is no return value.
+    void advance_simulation();
+
+    // One fixed update step (dt seconds): reads the input and moves the
+    // simulation forward by exactly that much. The Game owns what "moves
+    // forward" means; today this is a placeholder until the game slice
+    // lands.
+    void update(float dt);
     // (Re)applies the swap interval to match the GUI's frame limit mode.
     // Compares the wanted state against the driver's current state on every
     // call (no cached state — see the implementation for why).
@@ -82,4 +96,8 @@ class Engine {
     // is reached (see the implementation for the budget-measurement
     // reasoning). No-op when vsync or uncapped.
     void end_frame();
+
+    // Wall-clock time not yet simulated, in seconds (the fixed-timestep
+    // accumulator; see advance_simulation()).
+    double accumulator_s = 0.0;
 };
