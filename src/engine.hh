@@ -31,7 +31,10 @@
 // self test constructs one first.
 class Engine {
   public:
-    // The current platform and OpenGL version strings.
+    // The current platform and OpenGL version strings. Assigned from
+    // SDL_GetPlatform()/glGetString() in the constructor; both return
+    // strings with static/driver lifetime that outlive the Engine, so the
+    // raw pointers stay valid for the Engine's whole life.
     const char *system_platform = "unknown";
     const char *opengl_version = "unknown";
     const char *opengl_renderer = "unknown";
@@ -111,6 +114,9 @@ class Engine {
 
     // True if the most recent attempt to change the swap interval failed.
     // Only ever set by a failed SDL_GL_SetSwapInterval; cleared when the
-    // driver state matches the request.
+    // driver state matches the request. Relies on the default false plus
+    // the apply_frame_limit() call at the end of the constructor (which
+    // clears it whenever the driver matches the request): if a future
+    // change ever sets it before the Engine exists, reset it here too.
     bool frame_limit_set_failed_ = false;
 };

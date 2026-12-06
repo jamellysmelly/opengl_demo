@@ -64,7 +64,7 @@ class Polygon {
     // The cube as 12 triangles (2 per face).
     static constexpr float cube_vertices[216] = {
         // Position          // Colour
-        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, // // Front
+        -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, // Front
         -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
         -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f,
         0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f,

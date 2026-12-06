@@ -67,6 +67,17 @@ void Polygon::present_current_polygon(Engine *engine) {
     // The mesh to draw this frame, looked up from the current polygon type.
     const MeshData &mesh = this->current_mesh();
 
+    // Check the shader *before* touching any GL state: the pointer is a raw
+    // pointer that could in principle be null (see render_one_frame in
+    // main.cc for the same guard), and an unloaded program (id 0) would
+    // make glUseProgram a silent no-op. Binding/uploading the VBO first and
+    // checking after would mutate GL state on a context that may not exist.
+    if (engine->current_shader == nullptr ||
+        !engine->current_shader->loaded()) {
+        throw std::runtime_error(
+            "present_current_polygon: no current shader program");
+    }
+
     // Bind the VAO, then the VBO.
     glBindVertexArray(engine->vao);
     glBindBuffer(GL_ARRAY_BUFFER, engine->vbo);
@@ -95,15 +106,8 @@ void Polygon::present_current_polygon(Engine *engine) {
         this->uploaded_polygon_ = static_cast<int>(this->current_polygon);
     }
 
-    // Use the current shader program and upload its uniforms. The pointer
-    // is checked because it is a raw pointer that could in principle be
-    // null (see render_one_frame in main.cc for the same guard); an
-    // unloaded program (id 0) would make glUseProgram a silent no-op.
-    if (engine->current_shader == nullptr ||
-        !engine->current_shader->loaded()) {
-        throw std::runtime_error(
-            "present_current_polygon: no current shader program");
-    }
+    // Use the current shader program (already validated above, before any
+    // GL state was touched) and upload its uniforms.
     glUseProgram(engine->current_shader->id());
     if (engine->current_shader == &engine->solid_colour_shader) {
         int32_t colour_index =

@@ -184,8 +184,11 @@ static void render_one_frame(Engine *demo) {
 // A short headless-ish self test that exercises the code paths most likely to
 // crash (engine construction, GL context, shader compile, ImGui init, and a
 // few real render frames across every polygon/shader/camera combination).
-// Returns 0 on success, non-zero on the first failure. Intended for CI and
-// for catching the original segmentation fault before a human has to.
+// Returns 0 on success, non-zero on the first failure. CI cannot run it (the
+// headless runners have no GL 4.6 context — see the file header), so it runs
+// on real hardware: before submitting a change, and first thing if the demo
+// crashes. It exists to catch the original segmentation fault before a human
+// has to.
 static int run_selftest() {
     std::cout << "[selftest] starting...\n";
 

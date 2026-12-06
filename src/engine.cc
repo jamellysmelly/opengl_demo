@@ -138,15 +138,24 @@ Engine::Engine() {
     glDepthFunc(GL_LESS);
 
     // Generate the vertex array and buffer objects used for the polygon.
-    // glGenVertexArray/Buffer return 0 on failure; treating that as fatal
-    // keeps a broken driver from silently drawing nothing.
+    // Both the returned ids and the driver's error state are checked, and
+    // either failure throws: treating a broken driver as fatal keeps it
+    // from silently drawing nothing, and throwing (rather than just
+    // logging, as this used to) matches every other fatal condition in
+    // this constructor — and clears the latched GL error here instead of
+    // letting a later, unrelated log_gl_error() report it at the wrong
+    // call site. The calls just above (glEnable/glDepthFunc) cannot
+    // produce errors on a valid context, so any error here belongs to the
+    // glGen calls.
     glGenVertexArrays(1, &this->vao);
     glGenBuffers(1, &this->vbo);
-    if (this->vao == 0 || this->vbo == 0) {
+    uint32_t gen_error = glGetError();
+    if (this->vao == 0 || this->vbo == 0 || gen_error != GL_NO_ERROR) {
         throw std::runtime_error(
-            "glGenVertexArrays/glGenBuffers failed (driver returned id 0)");
+            "glGenVertexArrays/glGenBuffers failed (driver returned id " +
+            std::to_string(this->vao) + "/" + std::to_string(this->vbo) +
+            ", GL error " + std::to_string(gen_error) + ")");
     }
-    ShaderProgram::log_gl_error("vao/vbo generation");
 
     // Compile and link the shader programs, then default to the vertex-colour
     // one.

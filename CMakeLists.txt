@@ -69,6 +69,9 @@ if(GLIBC_HEADER_FOUND)
     # extension), so write the probe into the build tree and run it.
     set(_glibc_probe_src "${CMAKE_BINARY_DIR}/CMakeFiles/glibc-probe-src.cc")
     file(WRITE "${_glibc_probe_src}" "${_glibc_probe_source}")
+    # try_run() must report both a compile result and an exit code; only the
+    # captured output is used, so the two result variables are intentionally
+    # discarded (an empty RUN_OUTPUT_VARIABLE already means "no version").
     try_run(_glibc_probe_result _glibc_probe_exit
             SOURCES "${_glibc_probe_src}"
             RUN_OUTPUT_VARIABLE _glibc_version)

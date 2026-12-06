@@ -81,7 +81,7 @@ practice a real 3D-accelerated driver is what gets tested.
 
 ### Linux (Fedora) system packages
 
-Same set, Fedora package names (verified against the Fedora 43 repos):
+Same set, Fedora package names (verified against the Fedora 45 repos):
 
 ```sh
 sudo dnf install -y \
