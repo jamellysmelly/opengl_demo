@@ -11,9 +11,18 @@ is open — never a changelog.
 
 ## In focus
 
-_(Nothing in progress — the list is empty by definition; if this section
-ever holds more than one topic, one of them should be finished or
-parked.)_
+- **Phase 6: engine/library split** (decision 2026-12-06, plan in
+  ROADMAP.md): split `demo` into an `engine` library + `game` executable so
+  the layer seams become build-enforced. Open design points, to be settled
+  while the work is in flight:
+  - Binary name: keep the executable as `demo` (selftest/docs unchanged) or
+    rename to `game` (clearer, but touches README/build docs/CI).
+  - Where the Engine orchestrator lives: it is engine-shaped (owns every
+    layer) but constructs the game; probably stays with the executable,
+    with the library exposing the layers it composes.
+  - Define/asset plumbing (DEMO_VERSION_STRING, DEMO_SHADERS_DIR,
+    DEMO_SOUNDS_DIR, POST_BUILD copies) moves to the target that owns the
+    assets — check both targets still find shaders/sounds.
 
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 

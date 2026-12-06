@@ -19,9 +19,9 @@
 
 #include "includes.hh"
 
-// The sample texture: generated procedurally, no image files (Phase 2
-// decision — see ROADMAP.md: no image library fits the pinned-tarball
-// dependency policy, so file-based loading is a later explicit decision).
+// The sample texture: generated procedurally, no image files (decision —
+// see TODO.md: no image library fits the pinned-tarball dependency policy,
+// so file-based loading is a later explicit decision).
 // The pixels are a classic checkerboard, which makes texture coordinate
 // errors (flipped UVs, wrong wrapping) obvious at a glance.
 
