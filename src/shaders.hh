@@ -25,7 +25,7 @@
 //
 // Resolution order (first hit wins):
 //   1. <executable directory>/shaders/<name>
-//   2. <source tree>/shaders/<name> (DEMO_SOURCE_DIR, baked in by CMake;
+//   2. <source tree>/shaders/<name> (DEMO_SHADERS_DIR, baked in by CMake;
 //      lets the binary run from the build tree without copying shaders)
 //
 // A missing or unreadable file throws std::runtime_error naming every path
