@@ -39,6 +39,7 @@ enum class InputAction {
     Restart,
     Jump,
     ReloadAssets,
+    ToggleViewMode, // F1: orbit <-> first person (the camera's modes)
 };
 
 class Input {
@@ -53,6 +54,12 @@ class Input {
     // True while the action's keys are held. Any action queried before the
     // first update() reads as not-down (nothing was ever sampled).
     bool down(InputAction action) const;
+
+    // True on the frame an action's keys *first* went down (the press
+    // edge), false on every other frame. Discrete actions (toggles,
+    // reloads) must use this — down() stays true for the whole hold, so
+    // per-frame consumers would repeat the action every frame.
+    bool pressed(InputAction action) const;
 
     // A direction vector for the four movement actions, normalized: (0,0,0)
     // when nothing (or diagonally opposing keys) is held, unit length for
@@ -73,9 +80,14 @@ class Input {
         {SDL_SCANCODE_R, SDL_SCANCODE_UNKNOWN}, // Restart
         {SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN}, // Jump
         {SDL_SCANCODE_F5, SDL_SCANCODE_UNKNOWN}, // ReloadAssets
+        {SDL_SCANCODE_F1, SDL_SCANCODE_UNKNOWN}, // ToggleViewMode
     };
 
     // The current state of each action, one bool per enum value, refreshed
     // by update().
-    bool states_[static_cast<int>(InputAction::ReloadAssets) + 1] = {};
+    bool states_[static_cast<int>(InputAction::ToggleViewMode) + 1] = {};
+
+    // The previous cycle's states, for pressed()'s press-edge detection.
+    bool previous_states_[static_cast<int>(InputAction::ToggleViewMode) +
+                          1] = {};
 };

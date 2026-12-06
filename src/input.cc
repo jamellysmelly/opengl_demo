@@ -20,6 +20,8 @@
 
 #include "input.hh"
 
+#include <algorithm> // std::copy (the press-edge state snapshot)
+
 void Input::update() {
     // SDL_GetKeyboardState returns the live keyboard state array, indexed
     // by SDL_Scancode (SDL3's stable, layout-independent key ids — WASD
@@ -32,7 +34,11 @@ void Input::update() {
             "Input::update: SDL_GetKeyboardState returned null (SDL not "
             "initialized?)");
     }
-    for (int i = 0; i <= static_cast<int>(InputAction::ReloadAssets); ++i) {
+    // Remember last cycle's states for pressed()'s edge detection, before
+    // this cycle overwrites them.
+    std::copy(std::begin(this->states_), std::end(this->states_),
+              std::begin(this->previous_states_));
+    for (int i = 0; i <= static_cast<int>(InputAction::ToggleViewMode); ++i) {
         // An action is down while *any* of its bound keys is held.
         bool down = false;
         for (SDL_Scancode key : keys[i]) {
@@ -47,6 +53,16 @@ void Input::update() {
 
 bool Input::down(InputAction action) const {
     return this->states_[static_cast<int>(action)];
+}
+
+bool Input::pressed(InputAction action) const {
+    int index = static_cast<int>(action);
+    // Down this cycle, up last cycle: the press edge. previous_states_ is
+    // all-false before the first update(), so a key already held at startup
+    // fires on the first frame that samples it (the first update() copies
+    // the all-false previous in before sampling, so there is no special
+    // case needed).
+    return this->states_[index] && !this->previous_states_[index];
 }
 
 glm::vec3 Input::move_direction() const {

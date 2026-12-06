@@ -115,9 +115,35 @@ class Engine {
     // Feeds the Platform's per-cycle mouse state into the camera:
     // left-drag orbits (yaw/pitch), the wheel zooms (distance). Gated on
     // ImGui's WantCaptureMouse so a GUI drag does not also spin the
-    // camera. Orbit mode only for now (the first-person mode lands with
-    // the pointer-lock slice). See the implementation.
+    // camera. Orbit mode only; first-person has its own path (see
+    // update_camera_first_person()).
     void update_camera_from_mouse();
+
+    // The wheel zoom, shared by both camera paths (the orbit drag and the
+    // first-person mouse-look each read the mouse state themselves; the
+    // zoom is the one thing they do identically).
+    void apply_wheel_zoom(const Platform::MouseState &mouse);
+
+    // The first-person camera path: the camera rides the player cube's
+    // head looking along its yaw, mouse-look (pointer lock) sets the view
+    // yaw/pitch, and the pointer lock is released whenever the GUI wants
+    // the mouse (WantCaptureMouse) so ImGui stays clickable. Called every
+    // frame while the mode is FirstPerson; the mode switch itself lives
+    // in render_one_frame() (the F1 action).
+    void update_camera_first_person();
+
+    // Switches the camera's view mode (F1). Entering first-person snaps
+    // the view to the player's yaw (a smooth hand-off from the orbit);
+    // leaving it restores the orbit target. The pointer lock is managed
+    // per frame by update_camera_first_person(), not here.
+    void toggle_view_mode();
+
+    // True while the pointer lock is held for first-person mouse-look
+    // (the Engine owns the request; the Platform owns the state). Only
+    // the Engine writes it; the per-frame policy in
+    // update_camera_first_person() reads it to avoid re-issuing the SDL
+    // call every frame.
+    bool pointer_lock_held_ = false;
     // (Re)applies the swap interval to match the GUI's frame limit mode.
     // Compares the wanted state against the driver's current state on every
     // call (no cached state — see the implementation for why).

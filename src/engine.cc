@@ -137,18 +137,33 @@ void Engine::render_one_frame() {
     // running assets and reports through the GUI's status lines), so a
     // bad file never takes the demo down. Runs once per frame, outside
     // the fixed update: reloading is I/O + GL work, not simulation.
-    if (this->input.down(InputAction::ReloadAssets)) {
+    // pressed(), not down(): a held F5 must reload once, not every frame.
+    if (this->input.pressed(InputAction::ReloadAssets)) {
         this->renderer.reload_shaders();
         this->audio.reload_sounds();
+    }
+
+    // View-mode toggle (F1): orbit <-> first person. The camera's mode is
+    // plain state (camera.hh); the Engine owns the switching and the
+    // pointer-lock policy (see toggle_view_mode /
+    // update_camera_first_person). pressed(), not down(): the toggle must
+    // fire once per press — a held key would flip the mode every frame.
+    if (this->input.pressed(InputAction::ToggleViewMode)) {
+        this->toggle_view_mode();
     }
 
     // Advance the simulation by the wall-clock time since the last frame,
     // in fixed steps (see advance_simulation()).
     this->advance_simulation();
 
-    // Mouse-drag orbit + wheel zoom (orbit mode only; the Engine reads the
-    // Platform's per-cycle mouse state and feeds it to the camera).
-    this->update_camera_from_mouse();
+    // Mouse-drag orbit + wheel zoom (orbit mode; first-person takes its
+    // own path — the Engine reads the Platform's per-cycle mouse state
+    // and feeds it to the camera).
+    if (this->camera.mode == Camera::Mode::FirstPerson) {
+        this->update_camera_first_person();
+    } else {
+        this->update_camera_from_mouse();
+    }
 
     // Interpolate the scene for this frame's render: blend each entity's
     // translation between the last two simulated states by the accumulator
@@ -252,9 +267,14 @@ void Engine::update_camera_from_mouse() {
         return;
     }
 
-    // Left-drag orbit: a press starts the drag, motion turns the camera,
-    // the release ends it. The sensitivity is per-pixel (a full window
-    // width of drag turns about half a revolution).
+    // Wheel zoom (both modes; see apply_wheel_zoom()).
+    this->apply_wheel_zoom(mouse);
+
+    // Left-drag orbit (orbit mode only; first-person has mouse-look
+    // instead — see update_camera_first_person()).
+    if (this->camera.mode != Camera::Mode::Orbit) {
+        return;
+    }
     if (mouse.left_pressed) {
         this->mouse_dragging_ = true;
     }
@@ -268,14 +288,91 @@ void Engine::update_camera_from_mouse() {
             this->camera.clamp_parameters();
         }
     }
+}
 
-    // Wheel zoom: pull the eye back from (or push it towards) the target.
-    // Positive wheel (away from the user) zooms out. The clamp lives in
-    // the camera (clamp_parameters), so an over-scroll is harmless.
+void Engine::apply_wheel_zoom(const Platform::MouseState &mouse) {
+    // Wheel zoom applies in both modes (in first-person it pulls the
+    // camera back behind the player — third-person at larger distances;
+    // one distance parameter covers both). Positive wheel (away from the
+    // user) zooms out. The clamp lives in the camera, so an over-scroll
+    // is harmless.
     constexpr float zoom_step = 0.4f; // world units per wheel tick
     if (mouse.wheel_y != 0.0f) {
         this->camera.distance += mouse.wheel_y * zoom_step;
         this->camera.clamp_parameters();
+    }
+}
+
+void Engine::update_camera_first_person() {
+    // The camera rides the player cube (entity 0 — the convention
+    // Scene::build_game_level() establishes and the Game never removes):
+    // the target is the cube's head (its origin is its centre; the head
+    // sits half a unit above it). The player moves under the physics layer
+    // (WASD is unchanged); the camera simply follows.
+    const Entity &player = this->scene.get(0);
+    this->camera.target = player.translation + glm::vec3(0.0f, 0.5f, 0.0f);
+
+    const Platform::MouseState &mouse = this->platform.mouse_state();
+
+    // The GUI owns the mouse whenever it wants it (WantCaptureMouse): no
+    // mouse-look or zoom while a GUI window has the pointer — the same
+    // gate the orbit path uses.
+    if (ImGui::GetIO().WantCaptureMouse) {
+        return;
+    }
+
+    // Wheel zoom (both modes; see apply_wheel_zoom()).
+    this->apply_wheel_zoom(mouse);
+
+    // Mouse-look: the raw motion (pointer lock makes SDL report it even at
+    // the window edge) turns the view yaw/pitch — the look state is the
+    // camera's own (it persists across frames; the orbit drag writes the
+    // same fields, so switching modes keeps the last view direction).
+    constexpr float look_sensitivity = 0.003f; // radians per pixel
+    this->camera.yaw -= mouse.motion_x * look_sensitivity;
+    this->camera.pitch -= mouse.motion_y * look_sensitivity;
+    this->camera.clamp_parameters();
+
+    // The player faces where the view looks: its rotation_y tracks the
+    // *negative* view yaw, so W always walks towards the screen's centre.
+    // The sign comes from the two rotation conventions meeting: the
+    // camera's model-view turns the world by Ry(yaw) (camera.cc), so the
+    // view direction is Ry(yaw) applied to (0,0,-1); the entity's model
+    // transform turns the entity by Ry(rotation_y) (entity.cc), so its
+    // front is Ry(rotation_y) applied to (0,0,-1). Matching the two needs
+    // rotation_y = -yaw (verified numerically: the dot product of the
+    // view direction and the player's front is 1.0 with this sign, and
+    // 0.17 with the opposite one).
+    this->scene.get(0).rotation_y = -this->camera.yaw;
+
+    // The pointer-lock policy: lock while first-person *and* the GUI does
+    // not want the mouse; unlock whenever the GUI wants it (ImGui becomes
+    // clickable again) or the mode leaves. SDL's lock is window-global, so
+    // releasing it here is the only unlock path the engine needs — the
+    // window losing focus also drops it on most platforms, and the next
+    // frame re-locks if the mode is still first-person.
+    const bool want_lock = !ImGui::GetIO().WantCaptureMouse;
+    if (want_lock && !this->pointer_lock_held_) {
+        this->pointer_lock_held_ = this->platform.set_relative_mouse_mode(true);
+    } else if (!want_lock && this->pointer_lock_held_) {
+        this->platform.set_relative_mouse_mode(false);
+        this->pointer_lock_held_ = false;
+    }
+}
+
+void Engine::toggle_view_mode() {
+    if (this->camera.mode == Camera::Mode::Orbit) {
+        this->camera.mode = Camera::Mode::FirstPerson;
+        // Snap the view to the player's facing so the hand-off is smooth
+        // (the per-frame follow in update_camera_first_person() keeps it
+        // there afterwards; the pitch resets to the horizon).
+        this->camera.pitch = 0.0f;
+    } else {
+        this->camera.mode = Camera::Mode::Orbit;
+        // Restore the orbit target (the origin — the level's centre). The
+        // yaw/pitch/distance stay where the player left them, so the
+        // orbit resumes from the last view.
+        this->camera.target = glm::vec3(0.0f);
     }
 }
 
