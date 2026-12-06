@@ -248,9 +248,16 @@ void ImGuiHandler::present_main_window(Engine *engine) {
     ImGui::Text("OpenGL version: %s", engine->opengl_version);
     ImGui::Text("Renderer: %s", engine->opengl_renderer);
 
-    // Display the current FPS.
-    ImGui::Text("Average: %.3f ms/frame (%.3f FPS)",
-                1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+    // Display the current FPS. ImGui reports Framerate = FLT_MAX on the
+    // very first frame (no frame-time history yet), which would print an
+    // absurd "0.000 ms/frame (340282346638528859811704183484516925440.000
+    // FPS)" for one frame; show a placeholder until the counter warms up.
+    float fps = ImGui::GetIO().Framerate;
+    if (fps >= FLT_MAX) {
+        ImGui::TextDisabled("Average: (warming up)");
+    } else {
+        ImGui::Text("Average: %.3f ms/frame (%.3f FPS)", 1000.0f / fps, fps);
+    }
 
     // Frame limiting controls.
     ImGui::Checkbox("Use vsync (recommended)", &this->use_vsync);

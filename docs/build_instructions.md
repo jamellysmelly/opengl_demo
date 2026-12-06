@@ -10,7 +10,7 @@ and reconfigures/builds work offline.
 
 * **git** – to obtain the source (a plain export of the repository works
   too; git is only needed for `clone`/`pull`)
-* **CMake** >= 3.24
+* **CMake** >= 3.25
 * **A C++20 compiler** – GCC >= 11, Clang >= 13, or MSVC 2019+ on Windows
 * **Python 3** (any recent release, standard library only — no pip
   packages) – only used by `scripts/update_deps.py` to update dependencies;

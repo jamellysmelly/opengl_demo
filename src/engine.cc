@@ -273,6 +273,15 @@ void Engine::poll_events() {
 
         switch (this->event.type) {
         case SDL_EVENT_QUIT:
+            // Window-manager close (X11 WM_DELETE_WINDOW, Wayland
+            // xdg_toplevel.close) also ends up here: with the default
+            // SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE hint, SDL posts an
+            // SDL_EVENT_QUIT when the last visible window's close is
+            // requested (SDL_windowevents.c). Verified against the SDL3
+            // source; if that hint ever changed, the fallback would be an
+            // SDL_EVENT_WINDOW_CLOSE_REQUESTED case here — but not both
+            // at once, or the quit could race ~Engine() while SDL is
+            // still tearing the window down.
             this->should_run = false;
             break;
 

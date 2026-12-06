@@ -24,7 +24,12 @@
 #   cmake --build build -j
 #   ./build/demo
 
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.25)
+
+# 3.24 was the original floor; 3.25 is required because the glibc probe
+# below uses try_run()'s SOURCES keyword signature (added in 3.25; older
+# CMake fails the configure with "Unknown arguments"). GitHub's runners
+# ship a much newer CMake, so CI never caught the mismatch.
 
 project(demo VERSION 0.1.2 LANGUAGES C CXX)
 

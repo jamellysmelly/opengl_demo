@@ -42,6 +42,7 @@ extern "C" {
 #include <glm/vec3.hpp>         // glm::vec3
 #include <glm/vec4.hpp>         // glm::vec4
 
+#include <cfloat> // FLT_MAX (FPS display guard in imgui_handler.cc)
 #include <chrono> // std::chrono::steady_clock
 #include <cstdint>
 #include <cstdio> // sscanf
