@@ -162,8 +162,9 @@ void Engine::render_one_frame() {
     this->renderer.draw_scene(this->scene, camera_matrix,
                               this->camera.model_view(), lighting);
 
-    this->imgui_handler.present_imgui(SceneView{&this->scene, &this->camera},
-                                      &this->should_run);
+    this->imgui_handler.present_imgui(
+        SceneView{&this->scene, &this->camera, &this->game},
+        &this->should_run);
 
     this->platform.present();
     this->end_frame();

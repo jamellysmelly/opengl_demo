@@ -21,6 +21,7 @@
 
 #include "camera.hh"
 #include "entity.hh"
+#include "game.hh"
 #include "polygon.hh"
 
 // The GUI (the tools layer): owns the Dear ImGui context and backend
@@ -50,6 +51,7 @@ class Renderer;
 struct SceneView {
     Scene *scene = nullptr;
     Camera *camera = nullptr;
+    const Game *game = nullptr;
 };
 
 // Owns the Dear ImGui context and backend bindings, and draws all GUI
@@ -68,9 +70,12 @@ class ImGuiHandler {
     bool show_scene_window = false;
     bool show_camera_window = false;
     bool show_shader_window = false;
+    bool show_game_window = true;
 
-    // Camera auto-rotate toggle.
-    bool toggle_auto_rotate = true;
+    // Camera auto-rotate toggle. Defaults off: the default scene is the
+    // proving game, and an orbiting camera fights a player-controlled
+    // cube (the GUI can still turn it on to inspect the scene).
+    bool toggle_auto_rotate = false;
 
     // The window background colour, in 0..1 sRGB floats.
     glm::vec4 background_colour = glm::vec4(0.00f, 0.00f, 0.00f, 1.00f);
@@ -125,6 +130,10 @@ class ImGuiHandler {
     // One function per window, each drawn only when its toggle is on
     // (present_imgui decides). The main window is always drawn; it is the
     // hub that switches the others on and off.
+    // The game readout: collected count, win state, and the controls —
+    // the debug surface for the proving game (the GUI's role in Phase 4).
+    void present_game_window(const SceneView &scene);
+
     void present_close_game_popup(bool *should_run);
     void present_colour_window(const SceneView &scene);
     void present_camera_window(const SceneView &scene);

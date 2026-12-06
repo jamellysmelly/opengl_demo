@@ -321,10 +321,33 @@ void ImGuiHandler::present_shader_window() {
     ImGui::End();
 }
 
+void ImGuiHandler::present_game_window(const SceneView &scene) {
+    ImGui::Begin("Game window");
+    ImGui::TextUnformatted("The proving game: collect every gold square.");
+
+    const Game &game = *scene.game;
+    ImGui::Text("Collected: %d / %d", game.collected(), Game::collectible_count);
+    if (game.won()) {
+        ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.4f, 1.0f),
+                           "You win! Press R to restart.");
+    } else {
+        ImGui::TextUnformatted("Move: WASD or arrows    Restart: R");
+    }
+
+    // The player's position, so a movement regression is visible at a
+    // glance (the debug readout's whole purpose).
+    const Entity &player = scene.scene->get(0);
+    ImGui::Text("Player: (%.2f, %.2f)", player.translation.x,
+                player.translation.z);
+
+    ImGui::End();
+}
+
 void ImGuiHandler::present_main_window() {
     ImGui::Begin("Main window");
 
     // Check boxes that toggle the other windows.
+    ImGui::Checkbox("Game window", &this->show_game_window);
     ImGui::Checkbox("Colour window", &this->show_colour_window);
     ImGui::Checkbox("Camera window", &this->show_camera_window);
     ImGui::Checkbox("Shader window", &this->show_shader_window);
@@ -384,6 +407,9 @@ void ImGuiHandler::present_imgui(const SceneView &scene, bool *should_run) {
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
+    if (this->show_game_window) {
+        this->present_game_window(scene);
+    }
     if (this->show_colour_window) {
         this->present_colour_window(scene);
     }
