@@ -212,10 +212,13 @@ static int run_selftest() {
         }
         // Park the player right on top of the first collectible (entity
         // 1, at radius 3 on the +X axis) and run one update: the pickup
-        // must fire and the entity count must drop by one.
+        // must fire and the entity count must drop by one. The Audio is
+        // passed through as-is: play() on a degraded (no-device) audio is
+        // a silent no-op, so this check runs on any machine.
         demo->scene.get(0).translation = demo->scene.get(1).translation;
         Input parked_input{}; // nothing held: movement is zero, pickup still applies
-        demo->game.update(demo->scene, parked_input, fixed_timestep_s);
+        demo->game.update(demo->scene, parked_input, demo->audio,
+                          fixed_timestep_s);
         if (demo->game.collected() != 1 ||
             demo->scene.size() != Game::collectible_count) {
             std::cerr << "[selftest] scripted pickup failed (collected "
@@ -226,7 +229,8 @@ static int run_selftest() {
         // Collect the rest by teleporting onto each in turn.
         while (!demo->game.won() && demo->scene.size() > 1) {
             demo->scene.get(0).translation = demo->scene.get(1).translation;
-            demo->game.update(demo->scene, parked_input, fixed_timestep_s);
+            demo->game.update(demo->scene, parked_input, demo->audio,
+                              fixed_timestep_s);
         }
         if (!demo->game.won() || demo->scene.size() != 1) {
             std::cerr << "[selftest] win state not reached (collected "

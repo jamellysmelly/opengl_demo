@@ -340,6 +340,26 @@ void ImGuiHandler::present_game_window(const SceneView &scene) {
     ImGui::Text("Player: (%.2f, %.2f)", player.translation.x,
                 player.translation.z);
 
+    // The audio PoC (Phase 5): a test button per sound (the demo-level
+    // hook — hear a sound without playing the game) and the master
+    // volume. The audio status line says whether sound can actually be
+    // heard (a machine with no device runs silent, and this says why).
+    ImGui::Separator();
+    ImGui::TextUnformatted("Audio");
+    Audio &audio = *scene.audio;
+    if (!audio.ready()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), "%s",
+                           audio.last_error().c_str());
+    }
+    if (ImGui::Button("Play pickup sound")) {
+        audio.play(Sound::Pickup);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Play win sound")) {
+        audio.play(Sound::Win);
+    }
+    ImGui::SliderFloat("Volume", &audio.volume, 0.0f, 1.0f, "%.2f");
+
     ImGui::End();
 }
 

@@ -19,6 +19,7 @@
 
 #include "includes.hh"
 
+#include "audio.hh"
 #include "camera.hh"
 #include "entity.hh"
 #include "game.hh"
@@ -52,6 +53,7 @@ struct SceneView {
     Scene *scene = nullptr;
     Camera *camera = nullptr;
     const Game *game = nullptr;
+    Audio *audio = nullptr;
 };
 
 // Owns the Dear ImGui context and backend bindings, and draws all GUI
@@ -132,6 +134,8 @@ class ImGuiHandler {
     // hub that switches the others on and off.
     // The game readout: collected count, win state, and the controls —
     // the debug surface for the proving game (the GUI's role in Phase 4).
+    // Also hosts the audio PoC controls (Phase 5): the test-sound button
+    // and the volume slider.
     void present_game_window(const SceneView &scene);
 
     void present_close_game_popup(bool *should_run);

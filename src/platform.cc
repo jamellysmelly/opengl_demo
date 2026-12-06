@@ -127,10 +127,11 @@ void Platform::toggle_full_screen() {
 void Platform::init() {
     std::cout << "Initializing Platform...\n";
 
-    // Initialize SDL (video only: the window and the GL context). ImGui's
-    // SDL3 backend opens gamepads it tracks itself, so no gamepad subsystem
-    // is initialised here.
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    // Initialize SDL (video + audio: the window, the GL context, and the
+    // audio subsystem the Audio layer opens its stream from). ImGui's SDL3
+    // backend opens gamepads it tracks itself, so no gamepad subsystem is
+    // initialised here.
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         throw std::runtime_error(std::string("SDL_Init failed: ") +
                                  SDL_GetError());
     }

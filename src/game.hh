@@ -19,6 +19,7 @@
 
 #include "includes.hh"
 
+#include "audio.hh"
 #include "entity.hh"
 #include "input.hh"
 
@@ -69,8 +70,11 @@ class Game {
     // towards the post-update positions. Collected collectibles are
     // *removed* from the scene (Scene::remove), so the entity indices
     // shift — the Game tracks the player by the convention that it is
-    // always entity 0 and never removes it.
-    void update(Scene &scene, const Input &input, float dt);
+    // always entity 0 and never removes it. Sounds are played through the
+    // given Audio (pickup per collectible, win on the last one); the
+    // Audio is a parameter, not a member, keeping the Game pure logic
+    // (same shape as the Scene and Input parameters).
+    void update(Scene &scene, const Input &input, Audio &audio, float dt);
 
     // The collectibles collected so far (the GUI's readout).
     int collected() const { return this->collected_; }
@@ -82,4 +86,9 @@ class Game {
   private:
     // The collectibles collected so far.
     int collected_ = 0;
+
+    // True once the win arpeggio has played (so it fires on the
+    // transition into the win state, not every step while won). Reset by
+    // start().
+    bool win_played_ = false;
 };

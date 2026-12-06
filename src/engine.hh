@@ -19,6 +19,7 @@
 
 #include "includes.hh"
 
+#include "audio.hh"
 #include "camera.hh"
 #include "entity.hh"
 #include "game.hh"
@@ -67,6 +68,11 @@ class Engine {
     Camera camera{};
     Input input{};
     Game game{};
+    // Audio owns an SDL resource (the output stream), so it must be
+    // destroyed *before* the Platform (members destroy in reverse
+    // declaration order; the Platform is declared last precisely so it
+    // outlives everything SDL-touching — same rule as the Renderer).
+    Audio audio{};
     ImGuiHandler imgui_handler{};
 
     // Initializes the Platform and Renderer, wires the event listener and

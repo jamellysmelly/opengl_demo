@@ -40,6 +40,12 @@ Engine::Engine() {
     // Engine is fully assembled by the time the first frame draws.
     this->game.start(this->scene);
 
+    // Initialize the audio layer (Phase 5 PoC). Never throws: a machine
+    // with no audio device runs silent (the warning + the GUI's status
+    // line say why). The Game plays through it; the GUI's test button and
+    // volume slider read/write it.
+    this->audio.init();
+
     // Initialize the GUI now that the window and GL context exist. This is
     // done *after* every other member is constructed, so the handler can
     // safely reference them. The event listener is wired here so every
@@ -163,7 +169,7 @@ void Engine::render_one_frame() {
                               this->camera.model_view(), lighting);
 
     this->imgui_handler.present_imgui(
-        SceneView{&this->scene, &this->camera, &this->game},
+        SceneView{&this->scene, &this->camera, &this->game, &this->audio},
         &this->should_run);
 
     this->platform.present();
@@ -207,8 +213,9 @@ void Engine::advance_simulation() {
 
 void Engine::update(float dt) {
     // The fixed simulation step: the game reads the already-sampled input
-    // and mutates the scene (movement, pickups, win state). See game.hh.
-    this->game.update(this->scene, this->input, dt);
+    // and mutates the scene (movement, pickups, win state) and plays its
+    // sounds. See game.hh.
+    this->game.update(this->scene, this->input, this->audio, dt);
 }
 
 void Engine::end_frame() {

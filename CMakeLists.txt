@@ -178,6 +178,7 @@ add_executable(demo
     src/engine.cc
     src/platform.cc
     src/renderer.cc
+    src/audio.cc
     src/camera.cc
     src/entity.cc
     src/input.cc
@@ -225,6 +226,12 @@ target_compile_definitions(demo PRIVATE DEMO_GLIBC_VERSION="${_glibc_version}")
 target_compile_definitions(demo PRIVATE
     DEMO_SHADERS_DIR="${CMAKE_SOURCE_DIR}/shaders")
 
+# The assets/sounds/ directory in the source tree, same pattern as the
+# shaders (see src/audio.cc): the binary finds its WAV files next to the
+# executable first, then here.
+target_compile_definitions(demo PRIVATE
+    DEMO_SOUNDS_DIR="${CMAKE_SOURCE_DIR}/assets/sounds")
+
 # Copy the shader files next to the binary, so build/demo finds them (and a
 # future `cp demo other-machine` carries its shaders along). POST_BUILD keeps
 # this out of the compile steps; the shaders change rarely, so the copy is
@@ -233,6 +240,16 @@ add_custom_command(TARGET demo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_SOURCE_DIR}/shaders" "${CMAKE_BINARY_DIR}/shaders"
     COMMENT "Copying shaders/ next to the binary")
+
+# Same for the sound files (assets/sounds/ -> build/assets/sounds/), so the
+# binary run from the build tree finds them through candidate 1 as well.
+add_custom_command(TARGET demo POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${CMAKE_BINARY_DIR}/assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/assets/sounds"
+            "${CMAKE_BINARY_DIR}/assets/sounds"
+    COMMENT "Copying assets/sounds/ next to the binary")
 
 # Warnings for the demo. -Wall -Wextra are GCC/Clang flags; MSVC has its own
 # (/W4 etc.) and would treat the unknown flags as errors under /WX, so they

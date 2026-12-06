@@ -25,9 +25,10 @@
 void Game::start(Scene &scene) {
     scene.build_game_level();
     this->collected_ = 0;
+    this->win_played_ = false;
 }
 
-void Game::update(Scene &scene, const Input &input, float dt) {
+void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
     // The snapshot pairs every entity's current translation as "previous",
     // so the render's interpolation blends the last two simulated states.
     scene.snapshot_previous();
@@ -72,9 +73,21 @@ void Game::update(Scene &scene, const Input &input, float dt) {
         if (glm::length(offset) <= pickup_distance) {
             ++this->collected_;
             scene.remove(i);
+            // The pickup blip (Phase 5 PoC). Stays inside the removal
+            // branch so each collectible plays exactly once.
+            audio.play(Sound::Pickup);
             // Stay on this index: the next collectible slid into it.
         } else {
             ++i;
         }
+    }
+
+    // The win arpeggio fires on the transition into the win state (the
+    // last pickup above just happened), not every step while won — the
+    // win gate at the top of update() returns early afterwards, so this
+    // is the only place it can play.
+    if (this->won() && !this->win_played_) {
+        this->win_played_ = true;
+        audio.play(Sound::Win);
     }
 }
