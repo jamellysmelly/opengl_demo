@@ -306,43 +306,76 @@ void Engine::apply_wheel_zoom(const Platform::MouseState &mouse) {
 void Engine::update_camera_first_person() {
     // The camera rides the player cube (entity 0 — the convention
     // Scene::build_game_level() establishes and the Game never removes):
-    // the target is the cube's head (its origin is its centre; the head
-    // sits half a unit above it). The player moves under the physics layer
-    // (WASD is unchanged); the camera simply follows.
+    // the eye sits at the cube's head looking along its yaw. The player
+    // moves under the physics layer (WASD is unchanged); the camera simply
+    // follows.
     const Entity &player = this->scene.get(0);
-    this->camera.target = player.translation + glm::vec3(0.0f, 0.5f, 0.0f);
-
     const Platform::MouseState &mouse = this->platform.mouse_state();
 
-    // The GUI owns the mouse whenever it wants it (WantCaptureMouse): no
-    // mouse-look or zoom while a GUI window has the pointer — the same
-    // gate the orbit path uses.
-    if (ImGui::GetIO().WantCaptureMouse) {
-        return;
+    // Mouse-look and zoom only while the GUI does not own the mouse
+    // (WantCaptureMouse) — the same gate the orbit path uses. The look
+    // state is the camera's own (it persists across frames; the orbit drag
+    // writes the same fields, so switching modes keeps the last view
+    // direction). The wheel zoom pulls the eye back behind the player: one
+    // distance parameter covers first-person and the chase view (see
+    // apply_wheel_zoom / the eye placement below).
+    if (!ImGui::GetIO().WantCaptureMouse) {
+        this->apply_wheel_zoom(mouse);
+        // Mouse-look: the raw motion (pointer lock makes SDL report it even
+        // at the window edge) turns the view yaw/pitch.
+        constexpr float look_sensitivity = 0.003f; // radians per pixel
+        this->camera.yaw -= mouse.motion_x * look_sensitivity;
+        this->camera.pitch -= mouse.motion_y * look_sensitivity;
+        this->camera.clamp_parameters();
     }
 
-    // Wheel zoom (both modes; see apply_wheel_zoom()).
-    this->apply_wheel_zoom(mouse);
+    // The eye we want: the player's head (its origin is the cube's centre;
+    // the head sits half a unit above it), lifted a little more so the
+    // cube's own top face stays out of frame while looking at the horizon,
+    // and pulled back along the view direction by the wheel's distance
+    // (distance_min puts the eye at the head = first-person; larger
+    // distances give the chase view behind the player).
+    //
+    // The view direction is the world-space direction of the eye's -Z: the
+    // model-view rotation is Rx(pitch)*Ry(yaw) (camera.cc), so the view
+    // direction is that rotation's inverse — Ry(-yaw)*Rx(-pitch) — applied
+    // to (0,0,-1).
+    const glm::vec3 view_direction =
+        glm::vec3(glm::rotate(glm::mat4(1.0f), -this->camera.yaw,
+                              glm::vec3(0.0f, 1.0f, 0.0f)) *
+                  glm::rotate(glm::mat4(1.0f), -this->camera.pitch,
+                              glm::vec3(1.0f, 0.0f, 0.0f)) *
+                  glm::vec4(0.0f, 0.0f, -1.0f, 0.0f));
+    constexpr float eye_lift = 0.3f; // above the head, see above
+    const float pull_back = this->camera.distance - distance_min;
+    const glm::vec3 eye =
+        player.translation + glm::vec3(0.0f, 0.5f + eye_lift, 0.0f) -
+        view_direction * pull_back;
 
-    // Mouse-look: the raw motion (pointer lock makes SDL report it even at
-    // the window edge) turns the view yaw/pitch — the look state is the
-    // camera's own (it persists across frames; the orbit drag writes the
-    // same fields, so switching modes keeps the last view direction).
-    constexpr float look_sensitivity = 0.003f; // radians per pixel
-    this->camera.yaw -= mouse.motion_x * look_sensitivity;
-    this->camera.pitch -= mouse.motion_y * look_sensitivity;
-    this->camera.clamp_parameters();
+    // Place the camera so its eye lands there. The model-view
+    // (T(target)*T(0,0,-distance)*R, camera.cc) puts the eye at
+    // R^-1 * ((0,0,distance) - target), so solving for the target that
+    // produces the eye we want is target = (0,0,distance) - R*eye. Without
+    // this the eye lands at the *negative* of the target's height (the
+    // floor's plane) staring at the player's back — the first working
+    // draft of this path, caught by the framebuffer probe before it shipped.
+    const glm::mat4 rotation =
+        glm::rotate(glm::mat4(1.0f), this->camera.pitch,
+                    glm::vec3(1.0f, 0.0f, 0.0f)) *
+        glm::rotate(glm::mat4(1.0f), this->camera.yaw,
+                    glm::vec3(0.0f, 1.0f, 0.0f));
+    this->camera.target = glm::vec3(0.0f, 0.0f, this->camera.distance) -
+                          glm::vec3(rotation * glm::vec4(eye, 0.0f));
 
     // The player faces where the view looks: its rotation_y tracks the
     // *negative* view yaw, so W always walks towards the screen's centre.
-    // The sign comes from the two rotation conventions meeting: the
-    // camera's model-view turns the world by Ry(yaw) (camera.cc), so the
-    // view direction is Ry(yaw) applied to (0,0,-1); the entity's model
-    // transform turns the entity by Ry(rotation_y) (entity.cc), so its
-    // front is Ry(rotation_y) applied to (0,0,-1). Matching the two needs
-    // rotation_y = -yaw (verified numerically: the dot product of the
-    // view direction and the player's front is 1.0 with this sign, and
-    // 0.17 with the opposite one).
+    // The sign comes from the two rotation conventions meeting: the view
+    // direction above is Ry(-yaw)*Rx(-pitch)*(0,0,-1); at the horizon
+    // (pitch 0) that is Ry(-yaw)*(0,0,-1), and the entity's model transform
+    // turns the entity by Ry(rotation_y) (entity.cc), so its front is
+    // Ry(rotation_y)*(0,0,-1). Matching the two needs rotation_y = -yaw
+    // (verified numerically: the dot product of the view direction and the
+    // player's front is 1.0 with this sign, and 0.36 with the opposite one).
     this->scene.get(0).rotation_y = -this->camera.yaw;
 
     // The pointer-lock policy: lock while first-person *and* the GUI does
@@ -365,8 +398,8 @@ void Engine::toggle_view_mode() {
         this->camera.mode = Camera::Mode::FirstPerson;
         // Keep the current yaw (the view direction carries over from the
         // orbit — a smooth hand-off) and reset the pitch to the horizon;
-        // the per-frame follow in update_camera_first_person() keeps the
-        // target on the player from here on.
+        // update_camera_first_person() solves the eye placement from here
+        // on (the eye rides the player's head).
         this->camera.pitch = 0.0f;
     } else {
         this->camera.mode = Camera::Mode::Orbit;
