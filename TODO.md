@@ -1,8 +1,27 @@
 # TODO — open follow-ups
 
-Topics surfaced by code review that are deliberately *not* fixed yet, with
-the reasoning. Anything here is a candidate for a later change; nothing on
-this list is a known breakage. Fixed findings live in `git log`, not here.
+Topics deliberately *not* done yet, with the reasoning. Anything here is a
+candidate for a later change; nothing on this list is a known breakage.
+Fixed findings live in `git log`, not here.
+
+**Lifecycle:** a topic in focus gets *expanded* here (design notes,
+sub-steps) while it is being worked; when it is finished it is *removed*
+from this file (its history stays in `git log`). The file holds only what
+is open — never a changelog.
+
+## Next up
+
+- **Phase 2 — assets + lighting** (the next ROADMAP.md milestone; start
+  here when picking the project back up). Scope per ROADMAP.md: texture
+  loading (single-header loader, pinned via `cmake/deps.cmake` +
+  `scripts/update_deps.py` like the other deps), materials, directional +
+  ambient lighting, and shaders moving from C++ strings to files on disk
+  with a clear error when missing (no hot-reload yet). Ground rules that
+  carry over from Phase 1: readability first, zero-warning builds, rebuild
+  + `--selftest` after every change, commit early and often. First step
+  when starting: read ROADMAP.md's Phase 2 section, then pick the smallest
+  slice (likely: the pinned texture-loader dependency + one textured mesh)
+  and expand it into sub-steps here before writing code.
 
 ## Test hardening
 
