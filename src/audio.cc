@@ -98,6 +98,22 @@ void Audio::init() {
         return;
     }
 
+    // The device SDL just opened starts *paused* (verified against
+    // SDL3: SDL_AudioDevicePaused() reports 1 after the open). Data put
+    // into the stream queues forever and nothing is heard — the fix is
+    // one resume call. Without it the whole layer is silent on every
+    // machine (this was the Phase 5 PoC's first bug, caught on real
+    // hardware).
+    if (!SDL_ResumeAudioStreamDevice(this->stream_)) {
+        this->last_error_ =
+            std::string("Audio: could not resume the playback device (") +
+            SDL_GetError() + ") — running silent.";
+        std::cerr << this->last_error_ << "\n";
+        SDL_DestroyAudioStream(this->stream_);
+        this->stream_ = nullptr;
+        return;
+    }
+
     // Load every sound's WAV into memory. A missing or corrupt file
     // degrades that one sound (play() on it is a no-op); the rest still
     // work. SDL_LoadWAV allocates with SDL_malloc, so the buffers are
