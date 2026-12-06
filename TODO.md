@@ -11,6 +11,69 @@ is open — never a changelog.
 
 ## In focus
 
+- **Visual-bug fix: floor-aware camera clamp + back-face culling + far
+  plane** (in flight 2026-12-06; owner directive from the 13:29 video:
+  "get rid of these visual bugs — the user should not be able to see
+  underneath the floor"). **Pickup point for the next session.** Design
+  settled with the owner (options A+B+C discussed; owner picked all
+  three; no code written yet). What the video shows and what the code
+  confirms:
+  1. **Under-floor camera** (~32 s mark): pitch can go to -89°, so at
+     distance the eye sinks below the floor (y = -0.5) and the grid
+     renders from below. Fix: floor-aware dynamic pitch clamp in
+     `Camera::clamp_parameters()` — eye height is
+     `target.y - sin(pitch)*distance`, so require
+     `eye.y >= floor_y + margin` (margin ~0.1). Pure math, no GL/SDL
+     knowledge. **Verified numerically**: the feasible-pitch set can be
+     TWO disjoint intervals within ±89° for GUI-reachable parameters
+     (e.g. target y = 0.4, z = 1.2, distance 1.5 → feasible spans
+     [-89°, -73.7°] and [0°, 89°]) — the clamp must pick the
+     horizon-adjacent interval (the one containing the current pitch if
+     it's feasible, else the one nearest 0), not just asin() the ratio.
+     A naive `asin((target.y - floor_y - margin)/distance)` is WRONG for
+     those cases (it would lock the camera to looking straight up).
+  2. **GUI write paths bypass the clamp**: the Camera window's pitch and
+     target sliders write `scene.camera->pitch`/`->target` directly
+     (imgui_handler.cc), and `clamp_parameters()` is never called after
+     them — that is the path the owner used to dive under the floor.
+     Every write path must land clamped: either clamp in the slider
+     callbacks, or clamp once per frame in the Engine before
+     update_matrix(). Decide when implementing; the Engine-side clamp is
+     simpler and covers future write paths too.
+  3. **Back-face culling** (option B): enable `GL_CULL_FACE` +
+     `glCullFace(GL_BACK)` in `Renderer::init()`. **Verified safe**:
+     cube winding is outward (all 12 triangles' normals face away from
+     the mesh centre), plane normal is +Y (CCW from above → culling
+     GL_BACK hides the floor seen from below), and the pinned ImGui
+     OpenGL3 backend disables culling during its own render and restores
+     the previous state (imgui_impl_opengl3.cpp SetupRenderState +
+     RenderDrawData save/restore), so the GUI is unaffected. **The sky
+     pass's full-screen triangle is wound CW** (clip-space
+     (-1,-1),(3,-1),(-1,3) — clockwise seen from +Z) — with culling on
+     it would be culled and the sky would vanish. Flip the winding in
+     the sky_vertices table (renderer.cc init()) as part of this change,
+     or the sky breaks the first frame after the change.
+  4. **Far plane** (the "edges disappear when zooming out" artifact):
+     the floor spans ±4 but the projection's far plane is 10
+     (camera.cc update_matrix()). At max zoom-out (distance 9) the
+     floor's corners sit ~13.6 units from the eye (verified) → far-plane
+     clipping cuts them off. Raise the far plane to ~20 (near 0.1 →
+     200:1 ratio, fine for a 24-bit depth buffer). Update the stale
+     comment in update_matrix() ("anything beyond 10 is irrelevant")
+     and the distance_max comment in camera.hh that references it.
+  5. Verification: rebuild + `./build/demo --selftest` (owner runs it on
+     real hardware), and per the AGENTS.md regression rule, dump the
+     framebuffer with the probe (`/tmp/opencode/sky_dump.cc` pattern,
+     still on this machine) for any camera/render change — a green
+     selftest says nothing about rendered content. Also re-check the
+     selftest's camera sweep (main.cc step 3: pitch ±0.3, target y = 0)
+     still passes with the new clamp (it should: those parameters are
+     far above the floor limit).
+  After it lands: remove this entry (lifecycle rule), record the commit
+  in AGENTS.md's history, and check whether the camera feature entry
+  below still needs its "remaining work" note (this fix supersedes part
+  of it).
+
 - **Camera: click-drag orbit + FPS/third-person modes** (in focus
   2026-12-06; design decided with the owner, to be executed and removed
   as it lands — lifecycle rule). Camera is reshaped from
