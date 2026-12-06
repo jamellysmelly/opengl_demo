@@ -30,13 +30,10 @@ void Renderer::init() {
 
     // Generate the vertex array and buffer objects used for the polygons.
     // Both the returned ids and the driver's error state are checked, and
-    // either failure throws: treating a broken driver as fatal keeps it
-    // from silently drawing nothing, and throwing (rather than just
-    // logging) matches every other fatal condition here — and clears the
-    // latched GL error at this call site instead of letting a later,
-    // unrelated log_gl_error() report it at the wrong place. The calls just
-    // above (glEnable/glDepthFunc) cannot produce errors on a valid
-    // context, so any error here belongs to the glGen calls.
+    // either failure throws: treating a broken driver as fatal keeps it from
+    // silently drawing nothing. The calls just above (glEnable/glDepthFunc)
+    // cannot produce errors on a valid context, so any error here belongs to
+    // the glGen calls.
     glGenVertexArrays(1, &this->vao_);
     glGenBuffers(1, &this->vbo_);
     uint32_t gen_error = glGetError();
@@ -94,10 +91,9 @@ void Renderer::draw(const MeshData &mesh, const glm::mat4 &mvp,
 
     // Upload the mesh's vertices, but only when the mesh changed since the
     // last upload. The data is static per polygon type (GL's STATIC_DRAW
-    // hint says exactly that), so re-uploading every frame with glBufferData
-    // would reallocate the buffer store for nothing. The attribute pointers
-    // are part of the VAO state, so they only need setting alongside the
-    // upload.
+    // hint says exactly that), so re-uploading every frame would
+    // reallocate the buffer store for nothing. The attribute pointers are
+    // part of the VAO state, so they only need setting alongside the upload.
     // (24 bytes per vertex: 6 floats x 4 bytes = position + colour.)
     const int polygon_id = mesh.polygon_id;
     if (this->uploaded_polygon_ != polygon_id) {

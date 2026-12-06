@@ -29,9 +29,8 @@
 // Renderer (GL resources + draw calls), and the scene/tools objects
 // (Camera, Polygon, ImGuiHandler), and drives the frame loop by wiring
 // them together. It does no GL or SDL work itself. Constructing an Engine
-// is still the most crash-prone part of the program (SDL + GL + shader
-// compile + ImGui init), which is why the self test constructs one first.
-// See ROADMAP.md for the layering plan.
+// is the most crash-prone part of the program (SDL + GL + shader compile +
+// ImGui init), which is why the self test constructs one first.
 class Engine {
   public:
     // The main-loop flag; the loop (in main.cc) runs until this is set

@@ -16,7 +16,7 @@
  */
 
 // Camera's implementation: the MVP recomputation. Pure math — no GL calls,
-// no Engine knowledge (the Renderer uploads the result; see ROADMAP.md).
+// no Engine knowledge (the Renderer uploads the result).
 
 #include "camera.hh"
 

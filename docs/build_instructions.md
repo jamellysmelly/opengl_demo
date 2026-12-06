@@ -3,8 +3,8 @@
 This project pins all of its dependencies to exact release tarballs and
 fetches them at configure time: SDL3, GLAD, GLM and Dear ImGui are compiled
 as part of the build. The first configure of a build directory needs
-internet access; afterwards the sources are cached in the build directory
-and reconfigures/builds work offline.
+internet access; afterwards the sources are cached and reconfigures/builds
+work offline.
 
 ## Tools you need
 
@@ -35,7 +35,7 @@ host:
 
 Audio, joystick and other SDL3 subsystems are optional: the dummy/disk
 audio and virtual joystick drivers are always available, so no extra
-packages are required for a working build.
+packages are needed for a working build.
 
 ### Linux (Debian/Ubuntu) system packages
 
@@ -77,7 +77,8 @@ What each package is for:
 To run the demo on a headless machine (no display server), add `xvfb` and
 `mesa-utils` and launch it under `xvfb-run` — note the Mesa software
 renderer (llvmpipe) may not reach the GL 4.6 the demo requires, so in
-practice a real 3D-accelerated driver is what gets tested.
+practice a real 3D-accelerated driver is what gets tested. (CI does not run
+the demo at all — see below.)
 
 ### Linux (Fedora) system packages
 
@@ -149,14 +150,14 @@ The executable is produced at `build/demo`. SDL3 is linked statically into
 it, so `build/demo` is a single file: copy it to another machine of the
 same architecture and it runs as long as that machine has a working X11 or
 Wayland desktop (SDL's windowing support loads the system's libX11/libwayland
-at run time). No SDL installation and no libraries copied alongside it.
+at run time). No SDL installation and no libraries copied alongside.
 
 **Copying the binary between machines with different glibc versions:** a
 binary only runs on machines whose glibc is the same or *newer* than the
 one it was built with (e.g. one built on Fedora 45 / glibc 2.44 will fail on
-Debian 13 / glibc 2.41 with `version 'GLIBC_2.xx' not found`). Since this
-repository is a complete build recipe, the portable approach is to build on
-your *oldest* target machine — that binary then runs on all of them.
+Debian 13 / glibc 2.41 with `version 'GLIBC_2.xx' not found`). The portable
+approach is to build on your *oldest* target machine — that binary then runs
+on all of them.
 
 ## Running
 
@@ -196,9 +197,9 @@ down cleanly:
 ```
 
 It exits with code 0 on success (1 on failure). CI does **not** run this —
-the headless runners cannot provide the GL context it needs (see above) — so
-run it yourself before submitting a change, and first thing if the demo
-crashes on your machine.
+the headless runners cannot provide the GL context it needs — so run it
+yourself before submitting a change, and first thing if the demo crashes on
+your machine.
 
 ## Troubleshooting
 * **`OpenGL core profile 4.3 or newer is required`** – your driver only

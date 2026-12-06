@@ -19,7 +19,7 @@
 // context, and exposes the raw platform primitives the rest of the engine is
 // built on (event polling, swap interval, buffer presentation). It knows
 // nothing about rendering, the scene, or the GUI — Engine (the orchestrator)
-// and Renderer sit on top of it. See ROADMAP.md for the layering plan.
+// and Renderer sit on top of it.
 
 #pragma once
 
@@ -41,8 +41,8 @@ class Platform {
     const char *opengl_renderer = "unknown";
 
     // The SDL window and GL context. Public because the ImGui backend needs
-    // them at init time; the tools-layer decoupling is a later roadmap phase
-    // (see ROADMAP.md), not an oversight.
+    // them at init time; decoupling the tools layer further is a later
+    // roadmap phase, not an oversight.
     SDL_Window *window = nullptr;
     SDL_GLContext context = nullptr;
 

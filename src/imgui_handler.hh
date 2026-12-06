@@ -36,7 +36,7 @@
 // orchestrator. The one thing it cannot avoid touching is the Engine's
 // should_run flag (the close popup's OK button sets it); that arrives as an
 // out-pointer per present_imgui() call, keeping the dependency to a bool
-// rather than an Engine&. See ROADMAP.md for the layering plan.
+// rather than an Engine&.
 
 class Platform;
 class Renderer;
@@ -52,7 +52,7 @@ struct SceneView {
 };
 
 // Owns the Dear ImGui context and backend bindings, and draws all GUI
-// windows.
+// windows (see the file header for the layering contract).
 class ImGuiHandler {
   public:
     bool show_close_game_popup = false;
@@ -82,13 +82,6 @@ class ImGuiHandler {
     // given Platform's window/context. Throws std::runtime_error on any
     // failure.
     void init(Platform *platform, Renderer *renderer);
-
-    // Disables ImGui's on-disk settings file for this session: with
-    // io.IniFilename = nullptr the context never writes imgui.ini (and
-    // never reads one), so the demo leaves no per-machine state behind —
-    // the file used to appear in the source tree after every run. Called
-    // from init() after CreateContext().
-    void disable_settings_file();
 
     ~ImGuiHandler();
 

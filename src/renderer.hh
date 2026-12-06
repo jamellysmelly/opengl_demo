@@ -19,7 +19,6 @@
 // objects and the two shader programs), the per-mesh upload cache, and the
 // draw calls. It knows nothing about SDL, the window, the scene, or the GUI
 // — it draws what it is told onto whatever context Platform made current.
-// See ROADMAP.md for the layering plan.
 
 #pragma once
 

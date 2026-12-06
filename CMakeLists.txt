@@ -54,15 +54,15 @@ include(FetchContent)
 include(CheckCXXSourceCompiles)
 
 # Probe for glibc, to bake the version this binary requires into the
-# --version output (the rule: a binary runs only on glibc >= its build
-# host, so building the portable one on the oldest target machine matters).
-# On glibc systems, compile a tiny program against <gnu/libc-version.h>
-# (the header exists exactly when glibc does); if it compiles, link it and
-# capture the version string. On anything else (musl, macOS, Windows) the
-# probe fails and no define is set. If the probe compiles but cannot be run
+# --version output (a binary runs only on glibc >= its build host, so
+# building the portable one on the oldest target machine matters). On glibc
+# systems, compile a tiny program against <gnu/libc-version.h> (the header
+# exists exactly when glibc does); if it compiles, link it and capture the
+# version string. On anything else (musl, macOS, Windows) the probe fails
+# and no define is set. If the probe compiles but cannot be run
 # (cross-compiling, a noexec build directory), the version stays empty —
-# main.cc defines an empty-string fallback and skips the "Requires: glibc"
-# line in that case, so a missing define is never a build error.
+# main.cc skips the "Requires: glibc" line then, so a missing define is
+# never a build error.
 set(_glibc_probe_source
     "#include <gnu/libc-version.h>
      #include <stdio.h>
@@ -103,7 +103,8 @@ endif()
 
 # Pinned tarballs. The hashes make re-downloads verifiable: if a pinned URL
 # ever served different bytes (or a tag was re-pointed), configure fails
-# instead of silently building something else.
+# instead of silently building something else. See cmake/deps.cmake for the
+# pins themselves.
 include(cmake/deps.cmake)
 
 # SDL3: built from source with the X11 and Wayland video drivers enabled
@@ -156,8 +157,8 @@ target_include_directories(imgui PUBLIC
     ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3 glad glm)
 # The ImGui backends use the GLAD loader (provided by our glad target)
-# instead of their bundled imgl3w. With IMGUI_IMPL_OPENGL_LOADER_CUSTOM the
-# backend assumes the application's GL header (glad/gl.h) is already
+# instead of their bundled imgl3w. IMGUI_IMPL_OPENGL_LOADER_CUSTOM makes the
+# backend assume the application's GL header (glad/gl.h) is already
 # included; the precompiled header provides its types to every imgui TU.
 target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_LOADER_CUSTOM)
 target_precompile_headers(imgui PRIVATE ${CMAKE_SOURCE_DIR}/deps/glad/include/glad/gl.h)
@@ -190,11 +191,10 @@ target_link_libraries(demo PRIVATE
     OpenGL::GL
     Threads::Threads)
 
-# The build type for the --version output (reported as "unspecified" when
-# the generator is multi-config, e.g. Visual Studio or Xcode, where the
-# build type is chosen at build time rather than configure time). The
-# glibc version (probed above, empty on non-glibc systems) is baked in
-# here too.
+# The build type for the --version output ("unspecified" for multi-config
+# generators like Visual Studio or Xcode, where the build type is chosen at
+# build time). The glibc version (probed above, empty on non-glibc systems)
+# is baked in here too.
 #
 # DEMO_VERSION_STRING is baked from project() VERSION so the version has
 # exactly one source of truth; includes.hh reads this macro instead of
@@ -209,17 +209,13 @@ target_compile_definitions(demo PRIVATE
     DEMO_VERSION_STRING="OpenGL Demo v${PROJECT_VERSION}")
 target_compile_definitions(demo PRIVATE DEMO_BUILD_TYPE="${_demo_build_type}")
 # Defined unconditionally: an empty value means "glibc version unknown"
-# (non-glibc system, or the probe could not run — e.g. cross-compiling),
-# and main.cc's --version output skips the "Requires: glibc" line then.
-# Leaving it undefined on those platforms would rely on main.cc's fallback
-# to stay compilable; defining it here keeps one clear source of truth.
+# (non-glibc system, or the probe could not run), and main.cc's --version
+# output skips the "Requires: glibc" line then.
 target_compile_definitions(demo PRIVATE DEMO_GLIBC_VERSION="${_glibc_version}")
 
 # Warnings for the demo. -Wall -Wextra are GCC/Clang flags; MSVC has its own
 # (/W4 etc.) and would treat the unknown flags as errors under /WX, so they
-# are only added for compilers that understand them. (The Windows CI job is
-# compile-only and passes today because MSVC warns-and-ignores rather than
-# failing, but gating explicitly is clearer and keeps /WX usable.)
+# are only added for compilers that understand them.
 if(MSVC)
     target_compile_options(demo PRIVATE /W4)
 else()

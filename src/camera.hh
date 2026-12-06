@@ -22,12 +22,10 @@
 // The virtual camera: where the viewer looks from and how the scene is
 // oriented. It holds no GL state of its own and knows nothing about the
 // Engine — update_matrix() recomputes the MVP from its current parameters
-// and the viewport aspect, and returns it for the Renderer to upload. See
-// ROADMAP.md for the layering plan.
+// and the viewport aspect, and returns it for the Renderer to upload.
 
 // The supported rotation axes. glm::rotate() expects a *normalized* axis,
-// so these are unit vectors (the old code used (0.5, 0, 0) which rotated
-// about a non-unit axis and produced subtly wrong rotations).
+// so these are unit vectors.
 namespace CameraAxis {
 inline constexpr glm::vec3 X{1.0f, 0.0f, 0.0f};
 inline constexpr glm::vec3 Y{0.0f, 1.0f, 0.0f};
@@ -42,7 +40,7 @@ inline constexpr float rotate_angle_max = glm::radians(360.0f);
 // the chosen axis, and a translation. The matrices are recomputed every
 // frame in update_matrix(); they must not be given in-class initializers
 // that depend on other members, because glm calls are not constant
-// expressions (that was the source of the old uninitialized-memory crash).
+// expressions.
 class Camera {
   public:
     // The camera's three adjustable parameters (all edited from the GUI):
