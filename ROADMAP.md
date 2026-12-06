@@ -39,8 +39,8 @@ Split the monolithic `Engine` into layers, changing no observable behaviour:
 - `ImGuiHandler` (tools layer) — keeps an `Engine&` for now; decoupling it is
   Phase 3 work.
 
-Acceptance: identical CLI + selftest behaviour, zero warnings, clang-format
-clean, no `Engine*` passed to Camera/Polygon. Milestone version **v0.2.0**.
+Acceptance: identical CLI + selftest behaviour, zero warnings, no `Engine*`
+passed to Camera/Polygon. Milestone version **v0.2.0**.
 
 Result (2026-12-05, `72249f4`): all criteria met. One deviation from the
 plan above: ImGuiHandler does *not* keep an `Engine&` — it takes
