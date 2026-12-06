@@ -38,6 +38,7 @@ enum class InputAction {
     MoveRight,
     Restart,
     Jump,
+    ReloadAssets,
 };
 
 class Input {
@@ -71,9 +72,10 @@ class Input {
         {SDL_SCANCODE_D, SDL_SCANCODE_RIGHT},  // MoveRight
         {SDL_SCANCODE_R, SDL_SCANCODE_UNKNOWN}, // Restart
         {SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN}, // Jump
+        {SDL_SCANCODE_F5, SDL_SCANCODE_UNKNOWN}, // ReloadAssets
     };
 
     // The current state of each action, one bool per enum value, refreshed
     // by update().
-    bool states_[static_cast<int>(InputAction::Jump) + 1] = {};
+    bool states_[static_cast<int>(InputAction::ReloadAssets) + 1] = {};
 };

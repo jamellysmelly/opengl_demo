@@ -132,6 +132,16 @@ void Engine::render_one_frame() {
     // simulation reads it.
     this->input.update();
 
+    // Asset hot-reload (F5): re-read the shader and sound files from
+    // disk. Both reloads are failure-tolerant (a broken edit keeps the
+    // running assets and reports through the GUI's status lines), so a
+    // bad file never takes the demo down. Runs once per frame, outside
+    // the fixed update: reloading is I/O + GL work, not simulation.
+    if (this->input.down(InputAction::ReloadAssets)) {
+        this->renderer.reload_shaders();
+        this->audio.reload_sounds();
+    }
+
     // Advance the simulation by the wall-clock time since the last frame,
     // in fixed steps (see advance_simulation()).
     this->advance_simulation();

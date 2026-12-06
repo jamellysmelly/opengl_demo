@@ -44,6 +44,23 @@ class Renderer {
     ShaderProgram textured_shader;
     const ShaderProgram *current_shader = nullptr;
 
+    // Re-reads every shader file from disk and recompiles the programs
+    // (asset hot-reload). The new program is compiled *before* the old one
+    // is replaced, so a broken edit keeps the running program and reports
+    // the failure instead of taking the renderer down with it. current_shader
+    // keeps pointing at the same member (its address never changes); only
+    // the program inside it is replaced. A failure is reported through
+    // last_reload_error() (empty on success) and never thrown — the demo
+    // keeps running with the previous programs. Must be called with a live
+    // GL context.
+    void reload_shaders();
+
+    // The reason the last reload_shaders() call failed (empty when it
+    // succeeded or was never called). For the GUI's status line.
+    const std::string &last_reload_error() const {
+        return this->last_reload_error_;
+    }
+
     // Creates the VAO/VBO and compiles/links the shader programs. Throws
     // std::runtime_error on any failure (the GL message is in the error
     // text). Must be called with a live GL context.
@@ -124,4 +141,8 @@ class Renderer {
     // PolygonType, so the first draw always uploads. (std::optional would
     // need <optional>; a sentinel int keeps the header dependency-free.)
     int uploaded_polygon_ = -1;
+
+    // The reason the last reload_shaders() call failed (empty on success;
+    // see the public accessor).
+    std::string last_reload_error_;
 };

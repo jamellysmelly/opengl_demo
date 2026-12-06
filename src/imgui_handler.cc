@@ -318,6 +318,19 @@ void ImGuiHandler::present_shader_window() {
         this->renderer_->current_shader = &this->renderer_->textured_shader;
     }
 
+    // The hot-reload status (asset reload, F5 or the button below): a
+    // failed reload keeps the previous programs and says why here.
+    ImGui::Separator();
+    if (ImGui::Button("Reload shaders (F5)")) {
+        this->renderer_->reload_shaders();
+    }
+    if (!this->renderer_->last_reload_error().empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), "%s",
+                           this->renderer_->last_reload_error().c_str());
+    } else {
+        ImGui::TextDisabled("Shaders reload from shaders/ on F5.");
+    }
+
     ImGui::End();
 }
 
@@ -359,6 +372,13 @@ void ImGuiHandler::present_game_window(const SceneView &scene) {
         audio.play(Sound::Win);
     }
     ImGui::SliderFloat("Volume", &audio.volume, 0.0f, 1.0f, "%.2f");
+
+    // The sound hot-reload status (F5 reloads the WAV bank too; see the
+    // Shader window for the shader side).
+    if (!audio.last_reload_error().empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), "%s",
+                           audio.last_reload_error().c_str());
+    }
 
     ImGui::End();
 }

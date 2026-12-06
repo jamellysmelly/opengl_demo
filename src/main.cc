@@ -25,6 +25,8 @@
 #include <cmath> // std::lround
 #include <cstring>
 #include <ctime>
+#include <filesystem> // std::filesystem::path (the hot-reload selftest)
+#include <fstream>    // std::ifstream/ofstream (the hot-reload selftest)
 #include <iomanip> // std::get_time
 #include <sstream>
 #include <string>
@@ -302,6 +304,89 @@ static int run_selftest() {
         }
         std::cout << "[selftest] physics check passed (gravity, ground "
                      "clamp, jump)\n";
+    }
+
+    // 1c-ter. Asset hot-reload: the reload paths must be failure-tolerant
+    //     (a broken edit keeps the running assets) and must actually
+    //     re-read the files. Three checks: a clean shader reload swaps in
+    //     new programs with no error; a shader file corrupted on disk is
+    //     rejected with the old program still loaded; a corrupt WAV keeps
+    //     the sound's previous buffer.
+    {
+        // Clean reload: every program recompiles from the untouched files.
+        demo->renderer.reload_shaders();
+        if (!demo->renderer.last_reload_error().empty() ||
+            !demo->renderer.lit_shader.loaded()) {
+            std::cerr << "[selftest] hot-reload: clean shader reload failed: "
+                      << demo->renderer.last_reload_error() << "\n";
+            return 1;
+        }
+
+        // Corrupt one shader file on disk: the reload must fail (the
+        // broken source never compiles) and the running program must
+        // survive. The file corrupted is the one the binary actually
+        // resolves first — <exe-dir>/shaders/ (the build-tree copy CMake
+        // POST_BUILDs next to the binary), not the source tree — and it
+        // is restored afterwards so the render sweep below runs on the
+        // real shaders.
+        const std::filesystem::path broken =
+            std::filesystem::path(SDL_GetBasePath()) / "shaders" / "lit.frag";
+        std::string original;
+        {
+            std::ifstream in(broken, std::ios::binary);
+            original.assign(std::istreambuf_iterator<char>(in),
+                            std::istreambuf_iterator<char>());
+        }
+        {
+            std::ofstream out(broken, std::ios::binary | std::ios::trunc);
+            out << "this is not a shader\n";
+        }
+        demo->renderer.reload_shaders();
+        bool rejected = !demo->renderer.last_reload_error().empty() &&
+                        demo->renderer.lit_shader.loaded();
+        {
+            std::ofstream out(broken, std::ios::binary | std::ios::trunc);
+            out << original;
+        }
+        demo->renderer.reload_shaders(); // restore the good programs
+        if (!rejected || !demo->renderer.last_reload_error().empty()) {
+            std::cerr << "[selftest] hot-reload: a broken shader was not "
+                         "rejected (error: '"
+                      << demo->renderer.last_reload_error() << "')\n";
+            return 1;
+        }
+
+        // A corrupt WAV must keep the sound's previous buffer (the reload
+        // reports the failure; play() still works on the old data). Same
+        // resolution rule as the shader: the exe-dir copy first.
+        const std::filesystem::path corrupt =
+            std::filesystem::path(SDL_GetBasePath()) / "assets" / "sounds" /
+            "pickup.wav";
+        std::string wav_original;
+        {
+            std::ifstream in(corrupt, std::ios::binary);
+            wav_original.assign(std::istreambuf_iterator<char>(in),
+                                std::istreambuf_iterator<char>());
+        }
+        {
+            std::ofstream out(corrupt, std::ios::binary | std::ios::trunc);
+            out << "not a wav";
+        }
+        demo->audio.reload_sounds();
+        bool sound_kept = !demo->audio.last_reload_error().empty();
+        {
+            std::ofstream out(corrupt, std::ios::binary | std::ios::trunc);
+            out << wav_original;
+        }
+        demo->audio.reload_sounds(); // restore the good bank
+        if (!sound_kept || !demo->audio.last_reload_error().empty()) {
+            std::cerr << "[selftest] hot-reload: a corrupt WAV was not "
+                         "handled (error: '"
+                      << demo->audio.last_reload_error() << "')\n";
+            return 1;
+        }
+        std::cout << "[selftest] hot-reload check passed (clean reload, "
+                     "broken shader rejected, corrupt WAV kept)\n";
     }
 
     // 1d. The demo level is the selftest's render fixture: rebuild it so

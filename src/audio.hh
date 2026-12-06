@@ -49,6 +49,21 @@ class Audio {
     // slider; applied at playback time. Clamped to 0..1 by set_volume().
     float volume = 1.0f;
 
+    // Re-reads every sound's WAV from disk and hot-swaps the bank
+    // (asset hot-reload). A sound whose file is missing or corrupt keeps
+    // its previous buffer (a bad edit never silences a working sound);
+    // the result is reported through last_reload_error() (empty when
+    // every sound reloaded). Never throws. Safe to call before init()
+    // (the bank is simply reloaded when it exists).
+    void reload_sounds();
+
+    // The reason the last reload_sounds() call reported a problem (empty
+    // when every sound reloaded or it was never called). For the GUI's
+    // status line.
+    const std::string &last_reload_error() const {
+        return this->last_reload_error_;
+    }
+
     // Default-constructs (no SDL touched). The Engine constructor calls
     // init() once SDL is up.
     Audio() = default;
@@ -105,6 +120,20 @@ class Audio {
     // details.
     std::string resolve_path(Sound sound) const;
 
+    // Loads every sound's WAV into the bank (the init() loop, extracted
+    // so reload_sounds() can share the resolution and the degradation
+    // policy). A missing or corrupt file degrades that one sound.
+    void load_all_sounds();
+
+    // True when at least one sound in the bank loaded (init()'s
+    // "anything to play?" check).
+    bool any_sound_loaded() const;
+
+    // Records one reload failure reason (accumulated into
+    // last_reload_error_, printed to stderr). Shared by reload_sounds()
+    // so every failure path reports the same way.
+    void note_reload_failure(const std::string &reason);
+
     // The loaded bank, one entry per Sound value.
     LoadedSound sounds_[static_cast<int>(Sound::Win) + 1] = {};
 
@@ -118,4 +147,8 @@ class Audio {
 
     // Why init() degraded (empty when ready()).
     std::string last_error_;
+
+    // The problem the last reload_sounds() call reported (empty when every
+    // sound reloaded; see the public accessor).
+    std::string last_reload_error_;
 };

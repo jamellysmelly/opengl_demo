@@ -48,24 +48,52 @@ void Renderer::init() {
     // Compile and link the shader programs from their files on disk (the
     // shaders/ directory; see shaders.hh for the resolution order), then
     // default to the vertex-colour one.
-    this->vertex_colour_shader = ShaderProgram(
-        "vertex_colour", load_shader_file("vertex_colour.vert"),
-        load_shader_file("vertex_colour.frag"));
-    this->solid_colour_shader = ShaderProgram(
-        "solid_colour", load_shader_file("solid_colour.vert"),
-        load_shader_file("solid_colour.frag"));
-    this->lit_shader =
-        ShaderProgram("lit", load_shader_file("lit.vert"),
-                      load_shader_file("lit.frag"));
-    this->textured_shader = ShaderProgram(
-        "textured", load_shader_file("textured.vert"),
-        load_shader_file("textured.frag"));
+    this->reload_shaders();
     this->current_shader = &this->vertex_colour_shader;
 
     // Generate the sample texture (a procedural checkerboard — see
     // texture.hh) and upload it once. The textured shader samples it from
     // texture unit 0.
     this->init_sample_texture();
+}
+
+void Renderer::reload_shaders() {
+    // Re-read every shader file and recompile. The compile happens into a
+    // temporary program *before* the member is replaced, so a failed
+    // reload (a syntax error in an edited file, a missing file) leaves the
+    // running program untouched and reports through last_reload_error() —
+    // the demo keeps running with the previous shaders instead of dying on
+    // a bad edit. current_shader keeps pointing at the same member (its
+    // address is stable); only the program inside it is swapped.
+    //
+    // The whole set is reloaded as one unit: a partial reload (some
+    // programs new, some old) would be harder to reason about than an
+    // all-or-nothing one, and the files change together in practice.
+    this->last_reload_error_.clear();
+    try {
+        ShaderProgram vertex_colour(
+            "vertex_colour", load_shader_file("vertex_colour.vert"),
+            load_shader_file("vertex_colour.frag"));
+        ShaderProgram solid_colour(
+            "solid_colour", load_shader_file("solid_colour.vert"),
+            load_shader_file("solid_colour.frag"));
+        ShaderProgram lit("lit", load_shader_file("lit.vert"),
+                          load_shader_file("lit.frag"));
+        ShaderProgram textured(
+            "textured", load_shader_file("textured.vert"),
+            load_shader_file("textured.frag"));
+
+        // Every program compiled: swap them in (the move assignment
+        // deletes the old GL programs and the stale uniform-location
+        // caches).
+        this->vertex_colour_shader = std::move(vertex_colour);
+        this->solid_colour_shader = std::move(solid_colour);
+        this->lit_shader = std::move(lit);
+        this->textured_shader = std::move(textured);
+    } catch (const std::exception &e) {
+        this->last_reload_error_ = e.what();
+        std::cerr << "Renderer::reload_shaders: " << e.what() << "\n";
+    }
 }
 
 Renderer::~Renderer() {

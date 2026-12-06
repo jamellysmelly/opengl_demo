@@ -114,11 +114,31 @@ void Audio::init() {
         return;
     }
 
+    // Load every sound's WAV into memory (the shared loop — see
+    // load_all_sounds()). A missing or corrupt file degrades that one
+    // sound; the rest still work.
+    this->load_all_sounds();
+
+    if (!this->any_sound_loaded()) {
+        // No sounds at all: the device is open but there is nothing to
+        // play. Report it (the GUI's status line shows last_error()), but
+        // stay "ready" in the sense that the device works — a later-added
+        // sound file would be picked up by a restart.
+        this->last_error_ = "Audio: no sound files loaded — running silent.";
+        std::cerr << this->last_error_ << "\n";
+        return;
+    }
+
+    this->ready_ = true;
+    std::cout << "Audio initialized (stream open, "
+              << "sounds loaded).\n";
+}
+
+void Audio::load_all_sounds() {
     // Load every sound's WAV into memory. A missing or corrupt file
     // degrades that one sound (play() on it is a no-op); the rest still
     // work. SDL_LoadWAV allocates with SDL_malloc, so the buffers are
     // freed with SDL_free in the destructor.
-    bool any_loaded = false;
     for (int i = 0; i <= static_cast<int>(Sound::Win); ++i) {
         LoadedSound &slot = this->sounds_[i];
         const std::string path =
@@ -135,22 +155,62 @@ void Audio::init() {
             continue;
         }
         slot.loaded = true;
-        any_loaded = true;
     }
+}
 
-    if (!any_loaded) {
-        // No sounds at all: the device is open but there is nothing to
-        // play. Report it (the GUI's status line shows last_error()), but
-        // stay "ready" in the sense that the device works — a later-added
-        // sound file would be picked up by a restart.
-        this->last_error_ = "Audio: no sound files loaded — running silent.";
-        std::cerr << this->last_error_ << "\n";
-        return;
+bool Audio::any_sound_loaded() const {
+    for (const LoadedSound &slot : this->sounds_) {
+        if (slot.loaded) {
+            return true;
+        }
     }
+    return false;
+}
 
-    this->ready_ = true;
-    std::cout << "Audio initialized (stream open, "
-              << "sounds loaded).\n";
+void Audio::note_reload_failure(const std::string &reason) {
+    // Accumulate the reasons (a reload can fail on several sounds at
+    // once); the GUI shows the whole string.
+    if (!this->last_reload_error_.empty()) {
+        this->last_reload_error_ += "; ";
+    }
+    this->last_reload_error_ += "Audio: " + reason;
+    std::cerr << this->last_reload_error_ << "\n";
+}
+
+void Audio::reload_sounds() {
+    // Re-read every sound's WAV and hot-swap the bank. A sound whose file
+    // is missing or corrupt keeps its previous buffer (a bad edit never
+    // silences a working sound) and is named in last_reload_error(); the
+    // rest swap in. The reload is all-or-nothing per sound, never across
+    // the bank: each slot is replaced only when its own file loaded.
+    this->last_reload_error_.clear();
+    for (int i = 0; i <= static_cast<int>(Sound::Win); ++i) {
+        Sound sound = static_cast<Sound>(i);
+        const std::string path = this->resolve_path(sound);
+        if (path.empty()) {
+            this->note_reload_failure("sound file not found for sound " +
+                                      std::to_string(i));
+            continue;
+        }
+        SDL_AudioSpec spec{};
+        Uint8 *data = nullptr;
+        Uint32 length = 0;
+        if (!SDL_LoadWAV(path.c_str(), &spec, &data, &length)) {
+            this->note_reload_failure("could not load '" + path + "': " +
+                                      SDL_GetError());
+            continue;
+        }
+        // The new buffer loaded: free the old one and swap. (SDL_LoadWAV
+        // allocates with SDL_malloc, so SDL_free releases it.)
+        LoadedSound &slot = this->sounds_[i];
+        if (slot.data != nullptr) {
+            SDL_free(slot.data);
+        }
+        slot.data = data;
+        slot.length = length;
+        slot.spec = spec;
+        slot.loaded = true;
+    }
 }
 
 Audio::~Audio() {
