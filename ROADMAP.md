@@ -60,8 +60,12 @@ game's constants) leaks into the library target.
 Kept from the original menu; the split is promoted to the focused item
 above, the rest stay candidates:
 
-- Toy physics (AABB + gravity) — the natural first *feature* on the seams.
-- Asset hot-reload (shaders and sounds re-read on a keypress).
+- ~~Toy physics (AABB + gravity)~~ — done 2026-12-06 (`src/physics.{hh,cc}`:
+  gravity, ground, walls, jump; the proving game's player motion runs
+  through it).
+- ~~Asset hot-reload (shaders and sounds re-read on a keypress)~~ — done
+  2026-12-06 (F5; `Renderer::reload_shaders()` + `Audio::reload_sounds()`,
+  both failure-tolerant).
 - A minimal Lua scripting layer — biggest scope; must stay explainable
   top-to-bottom or it does not belong in this project.
 

@@ -21,6 +21,10 @@
   entity list — no scene graph.
 * A fixed-timestep game loop (60 Hz simulation, interpolated rendering)
   with named keyboard actions.
+* Toy physics: gravity, a ground plane and arena walls, with a jump
+  (the proving game's player motion runs through it).
+* Asset hot-reload: F5 re-reads the shader and sound files from disk;
+  a broken edit keeps the running assets and reports why.
 * The proving game: move the player cube, collect every golden square,
   press R to restart.
 * Sound effects (WAV, via SDL3's built-in loader — no extra dependency):
@@ -49,7 +53,9 @@ compile guards, not tested targets.
 
 ## Controls:
 * **WASD / arrows** – move the player cube (the game).
+* **Space** – jump (the game).
 * **R** – restart the game.
+* **F5** – hot-reload the shaders and sounds from disk.
 * **ESC** – show the close confirmation popup.
 * **F11** – toggle fullscreen.
 * **Mouse / GUI** – everything else is driven from the ImGui windows.
