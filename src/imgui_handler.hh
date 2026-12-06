@@ -83,6 +83,13 @@ class ImGuiHandler {
     // failure.
     void init(Platform *platform, Renderer *renderer);
 
+    // Disables ImGui's on-disk settings file for this session: with
+    // io.IniFilename = nullptr the context never writes imgui.ini (and
+    // never reads one), so the demo leaves no per-machine state behind —
+    // the file used to appear in the source tree after every run. Called
+    // from init() after CreateContext().
+    void disable_settings_file();
+
     ~ImGuiHandler();
 
     // Tears down the ImGui context and backends. Safe to call multiple
