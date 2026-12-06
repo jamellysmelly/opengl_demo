@@ -20,6 +20,8 @@
 
 #include "camera.hh"
 
+#include <glm/gtc/constants.hpp> // glm::two_pi (the yaw wrap)
+
 glm::mat4 Camera::update_matrix(int32_t window_width, int32_t window_height,
                                 bool auto_rotate) {
     // Recompute the projection from the current drawable size, so it stays
@@ -34,28 +36,56 @@ glm::mat4 Camera::update_matrix(int32_t window_width, int32_t window_height,
     this->projection_ =
         glm::perspective(glm::radians(45.0f), aspect, 0.1f, 10.0f);
 
-    // Advance the angle before building the matrix so auto-rotation is
-    // visible immediately, and wrap it to a single revolution. (0.01 rad
-    // per frame is the fixed auto-rotate speed; it is deliberately not
-    // scaled by frame time — the rotation is a demo effect, not physics.)
+    // Advance the yaw before building the matrix so auto-rotation is visible
+    // immediately, and wrap it to a single revolution. (0.01 rad per frame
+    // is the fixed auto-rotate speed; it is deliberately not scaled by frame
+    // time — the rotation is a demo effect, not physics.)
     if (auto_rotate) {
-        this->current_rotate_angle += 0.01f;
+        this->yaw += 0.01f;
     }
-    if (this->current_rotate_angle >= rotate_angle_max) {
-        this->current_rotate_angle -= rotate_angle_max;
+    if (this->yaw >= glm::two_pi<float>()) {
+        this->yaw -= glm::two_pi<float>();
+    } else if (this->yaw < 0.0f) {
+        this->yaw += glm::two_pi<float>();
     }
 
-    // Model view: rotate the object about the chosen axis, then move it to
-    // the camera position. glm multiplies right-to-left (the rightmost
-    // matrix acts on the vertex first), so the rotation happens in the
-    // object's own frame and the translation places the result.
-    glm::mat4 rotation = glm::rotate(
-        glm::mat4(1.0f), this->current_rotate_angle, this->current_rotate_axis);
-    this->model_view_ =
-        glm::translate(glm::mat4(1.0f), this->current_trans_vec) * rotation;
+    // Model view: the eye sits at the target and looks back along +Z after
+    // the rotations, so the composition (glm multiplies right-to-left, the
+    // rightmost matrix acts on the vertex first) is: place the scene at the
+    // target, pull it back by the distance, then turn it by the yaw and the
+    // pitch. A vertex at the target ends up `distance` units in front of
+    // the eye; turning the yaw swings around the vertical axis, the pitch
+    // looks up/down, and clamping the pitch (the Engine clamps on input)
+    // keeps the view from flipping over the pole.
+    glm::mat4 rotation = glm::rotate(glm::mat4(1.0f), this->pitch,
+                                     glm::vec3(1.0f, 0.0f, 0.0f)) *
+                         glm::rotate(glm::mat4(1.0f), this->yaw,
+                                     glm::vec3(0.0f, 1.0f, 0.0f));
+    this->model_view_ = glm::translate(glm::mat4(1.0f), this->target) *
+                        glm::translate(glm::mat4(1.0f),
+                                       glm::vec3(0.0f, 0.0f, this->distance)) *
+                        rotation;
 
     // The combined matrix: projection last, so a vertex is modelled ->
     // placed in world/camera space -> projected.
     this->mvp_ = this->projection_ * this->model_view_;
     return this->mvp_;
+}
+
+void Camera::clamp_parameters() {
+    // Pitch: clamp into the limits (the view can look almost straight up or
+    // down but never flips over the pole).
+    if (this->pitch < pitch_min) {
+        this->pitch = pitch_min;
+    } else if (this->pitch > pitch_max) {
+        this->pitch = pitch_max;
+    }
+    // Distance: clamp into the limits (the near limit keeps the eye outside
+    // the player cube in first-person mode; the far limit stays inside the
+    // projection's far plane).
+    if (this->distance < distance_min) {
+        this->distance = distance_min;
+    } else if (this->distance > distance_max) {
+        this->distance = distance_max;
+    }
 }

@@ -456,15 +456,13 @@ static int run_selftest() {
 
     const PolygonType polygons[] = {PolygonType::Triangle, PolygonType::Square,
                                     PolygonType::Cube};
-    // Every combination the demo can present: three polygons, four shaders,
-    // three rotation axes.
-    const glm::vec3 axes[] = {CameraAxis::X, CameraAxis::Y, CameraAxis::Z};
 
-    // 3. Render a few frames for every polygon/shader/camera-axis
-    //    combination so each VBO layout, each shader program, and each
-    //    rotation axis gets exercised. The scene holds one entity per
-    //    polygon type (the hardcoded level), so swapping the selected
-    //    entity's mesh exercises every mesh without rebuilding the level.
+    // 3. Render a few frames for every polygon/shader combination so each
+    //    VBO layout and each shader program gets exercised. The scene holds
+    //    one entity per polygon type (the hardcoded level), so swapping the
+    //    selected entity's mesh exercises every mesh without rebuilding the
+    //    level. The camera's parameters (yaw/pitch/distance/target) are
+    //    varied across the frames so every rotation path runs.
     for (int frame = 0; frame < 5; ++frame) {
         for (const ShaderProgram *shader :
              {&demo->renderer.vertex_colour_shader,
@@ -474,30 +472,35 @@ static int run_selftest() {
             for (auto polygon : polygons) {
                 // Point the selected entity at this polygon's mesh.
                 demo->scene.get(0).mesh = &mesh_data_for(polygon);
-                for (auto axis : axes) {
-                    demo->camera.current_rotate_axis = axis;
-                    demo->camera.current_rotate_angle += 0.3f;
-                    // Mutate the selected entity's solid colour before
-                    // each frame so the solid-colour shader's uniform
-                    // upload is exercised with a changing value, not just
-                    // the initial one (the vertex-colour shader ignores
-                    // the uniform).
-                    Entity &selected = demo->scene.get(0);
-                    selected.solid_colour.x = Scene::random_float();
-                    selected.solid_colour.y = Scene::random_float();
-                    selected.solid_colour.z = Scene::random_float();
-                    render_one_frame(demo.get());
+                // Vary the camera: yaw turns about the vertical axis, the
+                // pitch looks up/down, the distance pulls back, and the
+                // target shifts the orbit centre. Every parameter is inside
+                // its clamp limits, so clamp_parameters() is a no-op here
+                // (the clamps are exercised by the input paths, not the
+                // selftest).
+                demo->camera.yaw += 0.3f;
+                demo->camera.pitch =
+                    (frame % 2 == 0) ? 0.3f : -0.3f;
+                demo->camera.distance = 2.0f + frame * 0.5f;
+                demo->camera.target = glm::vec3(0.2f * frame, 0.0f,
+                                                -0.1f * frame);
+                // Mutate the selected entity's solid colour before
+                // each frame so the solid-colour shader's uniform
+                // upload is exercised with a changing value, not just
+                // the initial one (the vertex-colour shader ignores
+                // the uniform).
+                Entity &selected = demo->scene.get(0);
+                selected.solid_colour.x = Scene::random_float();
+                selected.solid_colour.y = Scene::random_float();
+                selected.solid_colour.z = Scene::random_float();
+                render_one_frame(demo.get());
 
-                    if (glGetError() != GL_NO_ERROR) {
-                        std::cerr << "[selftest] GL error detected\n";
-                        return 1;
-                    }
+                if (glGetError() != GL_NO_ERROR) {
+                    std::cerr << "[selftest] GL error detected\n";
+                    return 1;
                 }
             }
         }
-        // Exercise a camera translation.
-        demo->camera.current_trans_vec =
-            glm::vec3(0.2f, -0.1f, -2.0f + frame * 0.01f);
     }
 
     // 4. Toggle auto-rotate and the frame limiter so those paths run too,

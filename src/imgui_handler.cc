@@ -204,54 +204,49 @@ void ImGuiHandler::present_camera_window(const SceneView &scene) {
     ImGui::Begin("Camera window");
     ImGui::Text("Manipulate the camera angles and more.");
 
-    // Click a button to select the rotation axis.
-    if (ImGui::Button("Rotate camera on X-axis")) {
-        scene.camera->current_rotate_axis = CameraAxis::X;
-    }
-    if (ImGui::Button("Rotate camera on Y-axis")) {
-        scene.camera->current_rotate_axis = CameraAxis::Y;
-    }
-    if (ImGui::Button("Rotate camera on Z-axis")) {
-        scene.camera->current_rotate_axis = CameraAxis::Z;
-    }
-
-    // Display the current rotation axis.
-    if (scene.camera->current_rotate_axis == CameraAxis::X) {
-        ImGui::Text("Current rotation axis: X");
-    } else if (scene.camera->current_rotate_axis == CameraAxis::Y) {
-        ImGui::Text("Current rotation axis: Y");
-    } else {
-        ImGui::Text("Current rotation axis: Z");
-    }
-
-    // Click to reset the rotation.
-    if (ImGui::Button("Reset rotation")) {
-        scene.camera->current_rotate_axis = CameraAxis::Y;
-        scene.camera->current_rotate_angle = rotate_angle_min;
-    }
+    // The camera's view mode (the Engine owns the switching — F1 in the
+    // game; this window only reads it).
+    ImGui::Text("Mode: %s",
+                scene.camera->mode == Camera::Mode::FirstPerson
+                    ? "first person (F1)"
+                    : "orbit");
 
     // Click to toggle auto-rotate.
     if (ImGui::Button("Toggle auto rotate")) {
         this->toggle_auto_rotate = !this->toggle_auto_rotate;
     }
 
-    // The rotation angle as radians and degrees.
-    ImGui::Text("Current rotation angle (radians): %f",
-                scene.camera->current_rotate_angle);
-    ImGui::Text("(degrees): %f",
-                glm::degrees(scene.camera->current_rotate_angle));
+    // The camera's three parameters as sliders. Yaw wraps after a full
+    // turn; pitch is clamped just short of straight up/down (the Camera
+    // clamps both — see camera.hh); distance pulls the eye back from the
+    // target (larger = further; in first-person mode it pulls the camera
+    // behind the player = third-person view).
+    ImGui::Separator();
+    ImGui::SliderFloat("yaw (deg)", &scene.camera->yaw, 0.0f,
+                       glm::two_pi<float>(), "%.1f");
+    ImGui::SliderFloat("pitch (deg)", &scene.camera->pitch,
+                       glm::degrees(pitch_min), glm::degrees(pitch_max),
+                       "%.1f");
+    ImGui::SliderFloat("distance", &scene.camera->distance, distance_min,
+                       distance_max, "%.2f");
 
-    // Sliders for the current camera position. The z range reaches past
-    // the default (-4.5) so the slider can frame the whole level.
-    ImGui::Text("Current position");
-    ImGui::SliderFloat("x", &scene.camera->current_trans_vec.x, -4.3f, 4.3f);
-    ImGui::SliderFloat("y", &scene.camera->current_trans_vec.y, -2.0f, 2.0f);
-    ImGui::SliderFloat("z", &scene.camera->current_trans_vec.z, -8.0f, 0.0f);
+    // The camera's target (the point it looks at): the origin for the
+    // orbit view. First-person mode overrides it every frame (the Engine
+    // feeds the player's head position in), so editing it here only has an
+    // effect in orbit mode.
+    ImGui::Separator();
+    ImGui::Text("Target");
+    ImGui::SliderFloat("x", &scene.camera->target.x, -4.0f, 4.0f);
+    ImGui::SliderFloat("y", &scene.camera->target.y, -2.0f, 2.0f);
+    ImGui::SliderFloat("z", &scene.camera->target.z, -4.0f, 4.0f);
 
-    // Click to reset the camera position (the default that frames the
-    // hardcoded level — see camera.hh).
-    if (ImGui::Button("Reset position")) {
-        scene.camera->current_trans_vec = glm::vec3(0.0f, 0.0f, -4.5f);
+    // Click to reset the view to the default that frames the hardcoded
+    // level (the defaults in camera.hh).
+    if (ImGui::Button("Reset view")) {
+        scene.camera->yaw = 0.0f;
+        scene.camera->pitch = 0.0f;
+        scene.camera->distance = 4.5f;
+        scene.camera->target = glm::vec3(0.0f);
     }
 
     ImGui::End();

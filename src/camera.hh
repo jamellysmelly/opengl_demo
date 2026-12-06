@@ -19,36 +19,72 @@
 
 #include "includes.hh"
 
-#include "polygon.hh" // CameraAxis (the rotation axes live in the scene layer)
-
 // The virtual camera: where the viewer looks from and how the scene is
 // oriented. It holds no GL state of its own and knows nothing about the
 // Engine — update_matrix() recomputes the MVP from its current parameters
 // and the viewport aspect, and returns it for the Renderer to upload.
+//
+// The camera orbits its target with two angles and a distance (yaw about
+// the vertical axis, pitch above/below the horizon, distance out along the
+// view direction). One rotation language covers every view the demo has —
+// the GUI's sliders, auto-rotate, mouse-drag orbit, and first-person
+// mouse-look — because they all just set these three numbers.
 
-// Rotation wraps after a full turn.
-inline constexpr float rotate_angle_min = 0.0f;
-inline constexpr float rotate_angle_max = glm::radians(360.0f);
+// The pitch limits (radians): just short of straight up/down, so the view
+// can look almost vertically but never flips over the pole (a full 90-degree
+// pitch makes the rotation degenerate).
+inline constexpr float pitch_min = glm::radians(-89.0f);
+inline constexpr float pitch_max = glm::radians(89.0f);
 
-// The camera orbits the origin: a perspective projection, a rotation about
-// the chosen axis, and a translation. The matrices are recomputed every
-// frame in update_matrix(); they must not be given in-class initializers
-// that depend on other members, because glm calls are not constant
-// expressions.
+// The distance limits (world units): how far the camera may sit from its
+// target. The near limit keeps the view outside the player cube (1 unit
+// tall, centred on its origin); the far limit stays inside the projection's
+// far plane (10 units — see update_matrix()).
+inline constexpr float distance_min = 1.5f;
+inline constexpr float distance_max = 9.0f;
+
+// The camera orbits a target point: a perspective projection, a pitch
+// rotation, a yaw rotation, and the placement of the eye at the given
+// distance behind the target. The matrices are recomputed every frame in
+// update_matrix(); they must not be given in-class initializers that depend
+// on other members, because glm calls are not constant expressions.
 class Camera {
   public:
+    // The view modes the Engine can switch between (F1 toggles them; see
+    // engine.cc). The Camera holds the mode as plain state — it does not
+    // know what a player is or who pressed F1; the Engine decides when to
+    // switch and feeds the mode-specific state (the player's head position
+    // in FirstPerson) in each frame.
+    enum class Mode {
+        Orbit,       // the default: the camera orbits its target
+        FirstPerson, // the camera rides the player (the Engine sets the
+                     // target and yaw every frame)
+    };
+
     // The camera's three adjustable parameters (all edited from the GUI):
-    // how far around the current axis the scene is rotated (radians,
-    // 0..2*PI), which axis to rotate about, and where the camera sits.
-    // The default distance frames the hardcoded level (its entities span
-    // x = -1.6..1.6 — see Scene::build_demo_level()); the GUI's sliders
-    // and reset button use the same value.
-    float current_rotate_angle = rotate_angle_min;
-    glm::vec3 current_rotate_axis = CameraAxis::Y;
-    glm::vec3 current_trans_vec = glm::vec3(0.0f, 0.0f, -4.5f);
+    // how far around the vertical axis the scene is turned (yaw, radians,
+    // wraps after a full turn), how far above/below the horizon it looks
+    // (pitch, radians, clamped to pitch_min..pitch_max), and how far the
+    // eye sits from the target (distance, world units, clamped to
+    // distance_min..distance_max). The target is the point the camera looks
+    // at — the origin for the orbit view, the player's head in first-person
+    // mode (the Engine sets it each frame; the Camera never learns where a
+    // player is).
+    //
+    // The defaults frame the hardcoded demo level (its entities span
+    // x = -1.6..1.6 — see Scene::build_demo_level()) and roughly match the
+    // old axis+angle+translation camera's default view. The GUI's sliders
+    // and reset button use the same numbers.
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+    float distance = 4.5f;
+    glm::vec3 target = glm::vec3(0.0f);
+
+    // The current view mode (see Mode). The Engine owns the switching.
+    Mode mode = Mode::Orbit;
 
     // Recomputes the MVP matrix for the current window size and returns it
-    // (the Renderer uploads it). Advances the angle if auto_rotate is on.
+    // (the Renderer uploads it). Advances the yaw if auto_rotate is on.
     //
     // auto_rotate is passed in rather than read from a member so the Camera
     // stays independent of whatever owns the toggle (today the GUI); the
@@ -62,6 +98,12 @@ class Camera {
     // the correct normal transform (no inverse-transpose needed). Returns
     // the identity before the first update_matrix() call.
     const glm::mat4 &model_view() const { return this->model_view_; }
+
+    // Clamps the pitch and distance into their limits (yaw wraps by a full
+    // turn in update_matrix()). The Engine calls this after feeding mouse or
+    // slider input in, so every write path lands in a valid state; the
+    // defaults are already inside the limits.
+    void clamp_parameters();
 
   private:
     glm::mat4 projection_ = glm::mat4(1.0f);
