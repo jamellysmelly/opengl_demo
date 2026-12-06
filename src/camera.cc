@@ -54,16 +54,18 @@ glm::mat4 Camera::update_matrix(int32_t window_width, int32_t window_height,
     // rightmost matrix acts on the vertex first) is: place the scene at the
     // target, pull it back by the distance, then turn it by the yaw and the
     // pitch. A vertex at the target ends up `distance` units in front of
-    // the eye; turning the yaw swings around the vertical axis, the pitch
-    // looks up/down, and clamping the pitch (the Engine clamps on input)
-    // keeps the view from flipping over the pole.
+    // the eye (the view-space camera looks down -Z, so the pull-back is
+    // *negative* Z — the sign is easy to flip and puts the whole scene
+    // behind the camera); turning the yaw swings around the vertical axis,
+    // the pitch looks up/down, and clamping the pitch (the Engine clamps on
+    // input) keeps the view from flipping over the pole.
     glm::mat4 rotation = glm::rotate(glm::mat4(1.0f), this->pitch,
                                      glm::vec3(1.0f, 0.0f, 0.0f)) *
                          glm::rotate(glm::mat4(1.0f), this->yaw,
                                      glm::vec3(0.0f, 1.0f, 0.0f));
     this->model_view_ = glm::translate(glm::mat4(1.0f), this->target) *
                         glm::translate(glm::mat4(1.0f),
-                                       glm::vec3(0.0f, 0.0f, this->distance)) *
+                                       glm::vec3(0.0f, 0.0f, -this->distance)) *
                         rotation;
 
     // The combined matrix: projection last, so a vertex is modelled ->
