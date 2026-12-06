@@ -29,6 +29,10 @@ void Platform::set_event_listener(
 Platform::Event Platform::poll_events() {
     bool saw_quit = false;
     bool saw_escape = false;
+    // Refresh the mouse state every cycle: zero the accumulators, then let
+    // the events below add to them. A zeroed-per-cycle state means a frame
+    // that polls nothing simply sees zero motion (no double counting).
+    this->mouse_ = MouseState{};
     while (SDL_PollEvent(&this->event)) {
         // Hand every event to the listener first (the engine uses this to
         // feed ImGui's backend, which needs to see input before anything
@@ -64,6 +68,39 @@ Platform::Event Platform::poll_events() {
             }
             break;
 
+        case SDL_EVENT_MOUSE_MOTION:
+            // Accumulate the motion for the cycle (the camera's mouse-drag
+            // orbit and mouse-look read the total). SDL3's motion event
+            // carries the per-event delta in x/y — already raw movement in
+            // relative mode, cursor-relative otherwise.
+            this->mouse_.motion_x += this->event.motion.xrel;
+            this->mouse_.motion_y += this->event.motion.yrel;
+            break;
+
+        case SDL_EVENT_MOUSE_WHEEL:
+            // Accumulate the wheel ticks for the cycle (the camera's zoom
+            // reads the total). Positive y = away from the user.
+            this->mouse_.wheel_y += this->event.wheel.y;
+            break;
+
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            // Only the left button matters to the engine (the orbit drag);
+            // the edges are the press/release within the cycle.
+            if (this->event.button.button != SDL_BUTTON_LEFT) {
+                break;
+            }
+            const bool pressed =
+                this->event.button.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+            this->mouse_.left_held = pressed;
+            if (pressed) {
+                this->mouse_.left_pressed = true;
+            } else {
+                this->mouse_.left_released = true;
+            }
+            break;
+        }
+
         default:
             break;
         }
@@ -75,6 +112,27 @@ Platform::Event Platform::poll_events() {
         return Event::Quit;
     }
     return saw_escape ? Event::Escape : Event::None;
+}
+
+bool Platform::set_relative_mouse_mode(bool enabled) {
+    if (this->window == nullptr) {
+        return false;
+    }
+    if (enabled == this->relative_mouse_mode()) {
+        return true; // Already in the requested state.
+    }
+    if (!SDL_SetWindowRelativeMouseMode(this->window, enabled)) {
+        std::cerr << "Warning: could not "
+                  << (enabled ? "enable" : "disable")
+                  << " relative mouse mode: " << SDL_GetError() << "\n";
+        return false;
+    }
+    return true;
+}
+
+bool Platform::relative_mouse_mode() const {
+    return this->window != nullptr &&
+           SDL_GetWindowRelativeMouseMode(this->window);
 }
 
 void Platform::update_window_size() {

@@ -54,6 +54,44 @@ class Platform {
         Escape, // the ESC key was pressed
     };
 
+    // The mouse state of the last poll_events() cycle, for the camera's
+    // mouse-drag orbit and mouse-look (the Engine reads these; the Platform
+    // never learns what a camera is). The motion deltas are in *pixels*,
+    // already in relative mode when pointer lock is on (SDL reports the
+    // raw movement; the window-edge clamp does not apply).
+    struct MouseState {
+        // Motion accumulated since the last poll, in pixels.
+        float motion_x = 0.0f;
+        float motion_y = 0.0f;
+
+        // Wheel accumulation since the last poll: positive = away from the
+        // user (scroll up), in wheel ticks.
+        float wheel_y = 0.0f;
+
+        // The left button's state across the cycle: true while held, and
+        // the pressed/released edges (a click that both pressed and
+        // released within one cycle reads as both).
+        bool left_held = false;
+        bool left_pressed = false;
+        bool left_released = false;
+    };
+
+    // The mouse state observed during the most recent poll_events() cycle.
+    // Refreshed on every poll (zeroed at the start of each cycle, so a
+    // missed frame cannot double-count motion).
+    const MouseState &mouse_state() const { return this->mouse_; }
+
+    // Requests relative mouse mode (pointer lock): the cursor is hidden,
+    // grabbed to the window, and mouse motion is reported raw regardless of
+    // the cursor position — the FPS mouse-look needs it. Returns false if
+    // SDL refused (the SDL error text is in the message); the caller
+    // degrades gracefully (mouse-look just stops working). A no-op when
+    // the requested state matches the current one.
+    bool set_relative_mouse_mode(bool enabled);
+
+    // True while relative mouse mode is on (see set_relative_mouse_mode()).
+    bool relative_mouse_mode() const;
+
     // Sets the callback invoked for every SDL event polled (the engine uses
     // it to feed ImGui's backend). Set it before the first poll_events()
     // call; an empty listener is fine (events are still consumed).
@@ -117,6 +155,9 @@ class Platform {
     // One event, reused on every poll_events() call (SDL_PollEvent fills it
     // in place).
     SDL_Event event{};
+
+    // The mouse state of the last poll cycle (see MouseState above).
+    MouseState mouse_{};
 
     // Called for every polled event; empty until set_event_listener().
     std::function<void(const SDL_Event &)> event_listener_;
