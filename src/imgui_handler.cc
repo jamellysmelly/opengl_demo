@@ -442,31 +442,46 @@ void ImGuiHandler::present_imgui(const SceneView &scene, bool *should_run) {
     // in this order (OpenGL3, then SDL3) before ImGui::NewFrame, and
     // present_imgui() itself runs after the 3D scene has been drawn, so
     // the GUI lands on top of it.
+    //
+    // The backend NewFrame/Render pair runs *every* frame, even when the GUI
+    // is hidden (gui_visible false): ImGui's frame counter and the SDL
+    // backend's input state must stay in step, and skipping the whole
+    // function would desynchronise them. Only the window-drawing section
+    // below is gated on visibility.
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
-    if (this->show_game_window) {
-        this->present_game_window(scene);
-    }
-    if (this->show_colour_window) {
-        this->present_colour_window(scene);
-    }
-    if (this->show_camera_window) {
-        this->present_camera_window(scene);
-    }
-    if (this->show_shader_window) {
-        this->present_shader_window();
-    }
-    if (this->show_scene_window) {
-        this->present_scene_window(scene);
-    }
+    // The close-confirmation popup draws even when the GUI is hidden: the
+    // player presses Escape to quit, and that must work from a hidden GUI
+    // (the flag is set by the Engine's Escape handling, independent of the
+    // GUI). It is the one window not gated on gui_visible.
     if (this->show_close_game_popup) {
         this->present_close_game_popup(should_run);
     }
 
-    // The custom main window is always shown.
-    this->present_main_window();
+    // The tool windows draw only while the GUI is visible (F2 toggles it;
+    // hidden at startup so the player sees the game first).
+    if (this->gui_visible) {
+        if (this->show_game_window) {
+            this->present_game_window(scene);
+        }
+        if (this->show_colour_window) {
+            this->present_colour_window(scene);
+        }
+        if (this->show_camera_window) {
+            this->present_camera_window(scene);
+        }
+        if (this->show_shader_window) {
+            this->present_shader_window();
+        }
+        if (this->show_scene_window) {
+            this->present_scene_window(scene);
+        }
+
+        // The custom main window is always shown while the GUI is visible.
+        this->present_main_window();
+    }
 
     // Build the draw list and upload it to the GPU. The background is
     // already cleared by Renderer::begin_frame().

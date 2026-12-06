@@ -58,6 +58,8 @@ compile guards, not tested targets.
 * **R** – restart the game.
 * **F1** – toggle the camera between orbit and first person (mouse-look
   with pointer lock; the wheel zooms in both modes).
+* **F2** – show/hide the ImGui GUI (it starts hidden so you see the game
+  first; ESC still works to quit while it is hidden).
 * **F5** – hot-reload the shaders and sounds from disk.
 * **ESC** – show the close confirmation popup.
 * **F11** – toggle fullscreen.

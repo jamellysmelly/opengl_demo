@@ -42,6 +42,7 @@ enum class InputAction {
     Jump,
     ReloadAssets,
     ToggleViewMode, // F1: orbit <-> first person (the camera's modes)
+    ToggleGui,      // F2: show/hide the whole GUI (hidden at startup)
 };
 
 class Input {
@@ -85,13 +86,14 @@ class Input {
         {SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN}, // Jump
         {SDL_SCANCODE_F5, SDL_SCANCODE_UNKNOWN}, // ReloadAssets
         {SDL_SCANCODE_F1, SDL_SCANCODE_UNKNOWN}, // ToggleViewMode
+        {SDL_SCANCODE_F2, SDL_SCANCODE_UNKNOWN}, // ToggleGui
     };
 
     // The current state of each action, one bool per enum value, refreshed
     // by update().
-    bool states_[static_cast<int>(InputAction::ToggleViewMode) + 1] = {};
+    bool states_[static_cast<int>(InputAction::ToggleGui) + 1] = {};
 
     // The previous cycle's states, for pressed()'s press-edge detection.
-    bool previous_states_[static_cast<int>(InputAction::ToggleViewMode) +
+    bool previous_states_[static_cast<int>(InputAction::ToggleGui) +
                           1] = {};
 };

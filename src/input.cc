@@ -38,7 +38,7 @@ void Input::update() {
     // this cycle overwrites them.
     std::copy(std::begin(this->states_), std::end(this->states_),
               std::begin(this->previous_states_));
-    for (int i = 0; i <= static_cast<int>(InputAction::ToggleViewMode); ++i) {
+    for (int i = 0; i <= static_cast<int>(InputAction::ToggleGui); ++i) {
         // An action is down while *any* of its bound keys is held.
         bool down = false;
         for (SDL_Scancode key : keys[i]) {

@@ -74,6 +74,15 @@ class ImGuiHandler {
     bool show_shader_window = false;
     bool show_game_window = true;
 
+    // The master GUI visibility (F2 toggles it). False at startup so the
+    // player sees the game first; the GUI is the developer/tools surface,
+    // not something a player needs on launch. When false, present_imgui()
+    // draws no tool windows — only the close-confirmation popup still draws
+    // (so Escape-quit works from a hidden GUI). The per-window show_* flags
+    // above keep their values across hide/show, so re-showing the GUI
+    // restores whatever was enabled.
+    bool gui_visible = false;
+
     // Camera auto-rotate toggle. Defaults off: the default scene is the
     // proving game, and an orbiting camera fights a player-controlled
     // cube (the GUI can still turn it on to inspect the scene).

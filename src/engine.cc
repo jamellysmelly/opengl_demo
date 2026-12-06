@@ -152,6 +152,16 @@ void Engine::render_one_frame() {
         this->toggle_view_mode();
     }
 
+    // GUI visibility toggle (F2): show/hide the whole tools GUI. It is
+    // hidden at startup so the player sees the game first; F2 brings it
+    // back (and hides it again) on demand. pressed(), not down(): the
+    // toggle must fire once per press — a held key would flicker the GUI
+    // every frame. The GUI's own state (which windows were enabled) is
+    // kept, so re-showing restores it.
+    if (this->input.pressed(InputAction::ToggleGui)) {
+        this->imgui_handler.gui_visible = !this->imgui_handler.gui_visible;
+    }
+
     // Advance the simulation by the wall-clock time since the last frame,
     // in fixed steps (see advance_simulation()).
     this->advance_simulation();
