@@ -117,15 +117,19 @@ class Renderer {
     // when the mesh changed since the last upload, binds the VAO, and issues
     // the draw. The MVP and the per-entity model-view (for the lit shader's
     // normal matrix) are passed per call, along with the entity's own
-    // colours; the light uniforms come from the Lighting the scene draw was
-    // given. Called once per entity by draw_scene().
+    // colours and the texture its material samples (the textured shader
+    // binds the matching procedural texture); the light uniforms come from
+    // the Lighting the scene draw was given. Called once per entity by
+    // draw_scene().
     void draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
                    const glm::mat4 &model_view, const glm::vec4 &solid_colour,
-                   const glm::vec3 &base_colour, const Lighting &lighting);
+                   const glm::vec3 &base_colour, TextureKind texture,
+                   const Lighting &lighting);
 
     // Generates the sample texture's pixels (a procedural checkerboard —
-    // see texture.hh) and uploads them as a GL texture. Called once from
-    // init(); the texture id is deleted in ~Renderer().
+    // see texture.hh) and the grid texture's pixels (a procedural floor
+    // grid), uploading each as a GL texture. Called once from init(); the
+    // texture ids are deleted in ~Renderer().
     void init_sample_texture();
 
     // The vertex array and buffer objects the meshes draw from.
@@ -135,6 +139,12 @@ class Renderer {
     // The sample texture (procedural checkerboard), uploaded once by
     // init_sample_texture() and sampled by the textured shader from unit 0.
     uint32_t sample_texture_ = 0;
+
+    // The grid texture (procedural floor grid), uploaded alongside the
+    // sample texture. The textured shader binds whichever the entity's
+    // material picks (Material::texture — see texture.hh); the floor uses
+    // the grid, everything else the checkerboard.
+    uint32_t grid_texture_ = 0;
 
     // The polygon type whose vertex data is currently uploaded to the VBO
     // (see draw_mesh). Initialised to a value that cannot match any real

@@ -51,9 +51,9 @@ void Renderer::init() {
     this->reload_shaders();
     this->current_shader = &this->vertex_colour_shader;
 
-    // Generate the sample texture (a procedural checkerboard — see
-    // texture.hh) and upload it once. The textured shader samples it from
-    // texture unit 0.
+    // Generate the procedural textures (the checkerboard sample and the
+    // floor grid — see texture.hh) and upload them once. The textured
+    // shader samples whichever the entity's material picks, from unit 0.
     this->init_sample_texture();
 }
 
@@ -111,6 +111,10 @@ Renderer::~Renderer() {
         glDeleteTextures(1, &this->sample_texture_);
         this->sample_texture_ = 0;
     }
+    if (this->grid_texture_ != 0) {
+        glDeleteTextures(1, &this->grid_texture_);
+        this->grid_texture_ = 0;
+    }
 }
 
 void Renderer::begin_frame(const glm::vec4 &background_colour) {
@@ -151,14 +155,14 @@ void Renderer::draw_scene(const Scene &scene, const glm::mat4 &camera_matrix,
             camera_model_view * entity.transform();
         this->draw_mesh(*entity.mesh, entity_mvp, entity_model_view,
                         entity.solid_colour, entity.material.base_colour,
-                        lighting);
+                        entity.material.texture, lighting);
     }
 }
 
 void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
                          const glm::mat4 &model_view,
                          const glm::vec4 &solid_colour,
-                         const glm::vec3 &base_colour,
+                         const glm::vec3 &base_colour, TextureKind texture,
                          const Lighting &lighting) {
     // Bind the VAO, then the VBO.
     glBindVertexArray(this->vao_);
@@ -237,10 +241,13 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
                     lighting.ambient.x, lighting.ambient.y,
                     lighting.ambient.z);
     } else if (this->current_shader == &this->textured_shader) {
-        // The textured shader samples the sample texture from unit 0 and
+        // The textured shader samples one of the two procedural textures
+        // from unit 0 — the one the entity's material picks — and
         // modulates it by the material's base colour.
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, this->sample_texture_);
+        glBindTexture(GL_TEXTURE_2D,
+                     texture == TextureKind::Grid ? this->grid_texture_
+                                                  : this->sample_texture_);
         glUniform1i(this->textured_shader.uniform_location("texture_unit"), 0);
         glUniform3f(this->textured_shader.uniform_location("base_colour"),
                     base_colour.x, base_colour.y, base_colour.z);
@@ -258,33 +265,42 @@ void Renderer::draw_mesh(const MeshData &mesh, const glm::mat4 &mvp,
 }
 
 void Renderer::init_sample_texture() {
-    // Generate the checkerboard pixels and upload them as a 2D texture.
-    // The pixels are RGBA8; the texture parameters are the defaults that
-    // suit a checkerboard: nearest filtering (crisp squares, no mipmap
-    // blur at this size) and repeat wrapping (the UVs tile 0..1 per face).
-    std::vector<uint8_t> pixels(
-        static_cast<size_t>(sample_texture_size) * sample_texture_size * 4);
-    generate_sample_texture(pixels.data());
+    // Upload both procedural textures the textured shader can sample: the
+    // checkerboard (the default) and the grid (the floor's). Each is a
+    // sample_texture_size^2 RGBA8 texture; the parameters suit both:
+    // nearest filtering (crisp pattern, no mipmap blur at this size) and
+    // repeat wrapping (the UVs tile — the floor's grid cells rely on it).
+    auto upload = [](uint32_t &id, const char *name,
+                     void (*generate)(uint8_t *)) {
+        std::vector<uint8_t> pixels(
+            static_cast<size_t>(sample_texture_size) * sample_texture_size * 4);
+        generate(pixels.data());
 
-    glGenTextures(1, &this->sample_texture_);
-    uint32_t gen_error = glGetError();
-    if (this->sample_texture_ == 0 || gen_error != GL_NO_ERROR) {
-        throw std::runtime_error(
-            "glGenTextures failed for the sample texture (driver returned "
-            "id " +
-            std::to_string(this->sample_texture_) + ", GL error " +
-            std::to_string(gen_error) + ")");
-    }
+        glGenTextures(1, &id);
+        uint32_t gen_error = glGetError();
+        if (id == 0 || gen_error != GL_NO_ERROR) {
+            throw std::runtime_error(
+                std::string("glGenTextures failed for the ") + name +
+                " texture (driver returned id " + std::to_string(id) +
+                ", GL error " + std::to_string(gen_error) + ")");
+        }
 
-    glBindTexture(GL_TEXTURE_2D, this->sample_texture_);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, sample_texture_size,
-                 sample_texture_size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                 pixels.data());
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glBindTexture(GL_TEXTURE_2D, 0);
+        glBindTexture(GL_TEXTURE_2D, id);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, sample_texture_size,
+                     sample_texture_size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     pixels.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glBindTexture(GL_TEXTURE_2D, 0);
 
-    ShaderProgram::log_gl_error("sample texture upload");
+        // The temporary lives to the end of the full expression, so the
+        // pointer stays valid for the call.
+        ShaderProgram::log_gl_error(
+            (std::string(name) + " texture upload").c_str());
+    };
+
+    upload(this->sample_texture_, "sample", generate_sample_texture);
+    upload(this->grid_texture_, "grid", generate_grid_texture);
 }

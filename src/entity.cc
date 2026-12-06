@@ -132,11 +132,12 @@ void Scene::build_demo_level() {
 void Scene::build_game_level() {
     this->entities_.clear();
 
-    // The proving game's level (Phase 4): the player cube at the centre
-    // and the collectibles scattered around it. The Game (game.hh) owns
-    // the indices and the simulation; this only places the pieces. The
-    // player is entity 0 (the Game's convention — see game.hh); the
-    // collectibles follow in the order listed.
+    // The proving game's level (Phase 4): the player cube at the centre,
+    // the arena floor under it, and the collectibles scattered around. The
+    // Game (game.hh) owns the indices and the simulation; this only places
+    // the pieces. The conventions the Game relies on: the player is entity
+    // 0, the floor is entity 1 (never a collectible — the Game's loops
+    // start at 2), and the collectibles follow in the order listed.
 
     Entity player;
     player.mesh = &mesh_data_cube;
@@ -144,6 +145,26 @@ void Scene::build_game_level() {
     player.scale = 1.0f;
     player.solid_colour = glm::vec4(0.2f, 0.6f, 1.0f, 1.0f);
     this->add(player);
+
+    // The arena floor: a large grid-textured plane so the player is not
+    // floating in space. It is a normal scene entity (the flat-list design
+    // needs no special case) drawn with the textured shader; the grid
+    // texture tiles one cell per world unit (see the plane mesh's UVs in
+    // polygon.cc). Scale 8 turns the unit quad into the 8x8 arena (the
+    // physics walls bound |x|, |z| <= 4). It sits at y = -0.5 — the
+    // player cube's bottom face (the cube's origin rests on the physics
+    // ground at y = 0, and the cube is 1 unit tall centred on its origin)
+    // — so the player reads as standing *on* the floor. The collectibles
+    // (smaller, centred on y = 0) hover slightly above it, which suits
+    // pickup items. Visual only: the physics ground plane is a
+    // PhysicsWorld constant, independent of this mesh.
+    Entity floor;
+    floor.mesh = &mesh_data_plane;
+    floor.translation = glm::vec3(0.0f, -0.5f, 0.0f);
+    floor.scale = 8.0f;
+    floor.material.texture = TextureKind::Grid;
+    floor.material.base_colour = glm::vec3(0.75f, 0.80f, 0.90f);
+    this->add(floor);
 
     // A ring of collectibles at a radius of 3 units: small gold cubes in a
     // ring, spread evenly so every direction has a target. Cubes (not flat

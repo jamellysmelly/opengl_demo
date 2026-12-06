@@ -182,11 +182,13 @@ static int run_selftest() {
               << demo->platform.opengl_renderer << "\n";
 
     // 1b. The game level (the default scene) must be well-formed: the
-    //     player plus the collectibles, each with a mesh pointer. (A
-    //     regression here — an empty or malformed level — would make
-    //     every render check below vacuous.)
-    if (demo->scene.size() != 1 + Game::collectible_count) {
-        std::cerr << "[selftest] expected " << (1 + Game::collectible_count)
+    //     player, the floor, and the collectibles, each with a mesh
+    //     pointer. (A regression here — an empty or malformed level — would
+    //     make every render check below vacuous.)
+    if (demo->scene.size() !=
+        Game::first_collectible_index + Game::collectible_count) {
+        std::cerr << "[selftest] expected "
+                  << (Game::first_collectible_index + Game::collectible_count)
                   << " entities in the game level, got " << demo->scene.size()
                   << "\n";
         return 1;
@@ -208,33 +210,40 @@ static int run_selftest() {
     //     without depending on input or rendering.
     {
         demo->game.start(demo->scene);
-        if (demo->scene.size() != 1 + Game::collectible_count) {
+        if (demo->scene.size() !=
+            Game::first_collectible_index + Game::collectible_count) {
             std::cerr << "[selftest] game restart did not rebuild the level\n";
             return 1;
         }
-        // Park the player right on top of the first collectible (entity
-        // 1, at radius 3 on the +X axis) and run one update: the pickup
-        // must fire and the entity count must drop by one. The Audio is
-        // passed through as-is: play() on a degraded (no-device) audio is
-        // a silent no-op, so this check runs on any machine.
-        demo->scene.get(0).translation = demo->scene.get(1).translation;
+        // Park the player right on top of the first collectible (the first
+        // index past the player and the floor, at radius 3 on the +X axis)
+        // and run one update: the pickup must fire and the entity count
+        // must drop by one. The Audio is passed through as-is: play() on a
+        // degraded (no-device) audio is a silent no-op, so this check runs
+        // on any machine.
+        demo->scene.get(0).translation =
+            demo->scene.get(Game::first_collectible_index).translation;
         Input parked_input{}; // nothing held: movement is zero, pickup still applies
         demo->game.update(demo->scene, parked_input, demo->audio,
                           fixed_timestep_s);
         if (demo->game.collected() != 1 ||
-            demo->scene.size() != Game::collectible_count) {
+            demo->scene.size() !=
+                Game::first_collectible_index + Game::collectible_count - 1) {
             std::cerr << "[selftest] scripted pickup failed (collected "
                       << demo->game.collected() << ", scene has "
                       << demo->scene.size() << " entities)\n";
             return 1;
         }
         // Collect the rest by teleporting onto each in turn.
-        while (!demo->game.won() && demo->scene.size() > 1) {
-            demo->scene.get(0).translation = demo->scene.get(1).translation;
+        while (!demo->game.won() &&
+               demo->scene.size() > Game::first_collectible_index) {
+            demo->scene.get(0).translation =
+                demo->scene.get(Game::first_collectible_index).translation;
             demo->game.update(demo->scene, parked_input, demo->audio,
                               fixed_timestep_s);
         }
-        if (!demo->game.won() || demo->scene.size() != 1) {
+        if (!demo->game.won() ||
+            demo->scene.size() != Game::first_collectible_index) {
             std::cerr << "[selftest] win state not reached (collected "
                       << demo->game.collected() << ", scene has "
                       << demo->scene.size() << " entities)\n";

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// texture.hh's implementation: the checkerboard pixel generation.
+// texture.hh's implementation: the checkerboard and grid pixel generation.
 
 #include "texture.hh"
 
@@ -31,6 +31,32 @@ void generate_sample_texture(uint8_t *pixels) {
             const int square_col = col / square_pixels;
             const bool white = ((square_row + square_col) % 2) == 0;
             const uint8_t value = white ? 255 : 40;
+
+            uint8_t *pixel =
+                pixels + (static_cast<size_t>(row) * sample_texture_size + col) * 4;
+            pixel[0] = value; // R
+            pixel[1] = value; // G
+            pixel[2] = value; // B
+            pixel[3] = 255;   // A
+        }
+    }
+}
+
+void generate_grid_texture(uint8_t *pixels) {
+    // One grid tile: a dark cell with a bright line along the tile's edge
+    // pixels (the last row and last column). With REPEAT wrapping, each
+    // tile's edge line sits next to the next tile's start, so the lines
+    // form an even grid across the whole floor — one line per world unit
+    // (the floor quad's UVs span 0..plane_uv_repeats, see polygon.cc).
+    // The line is 2 pixels wide so it stays visible when the floor is
+    // viewed at a shallow angle with NEAREST filtering.
+    constexpr int line_pixels = 2;
+    for (int row = 0; row < sample_texture_size; ++row) {
+        for (int col = 0; col < sample_texture_size; ++col) {
+            const bool on_edge =
+                row >= sample_texture_size - line_pixels ||
+                col >= sample_texture_size - line_pixels;
+            const uint8_t value = on_edge ? 160 : 30;
 
             uint8_t *pixel =
                 pixels + (static_cast<size_t>(row) * sample_texture_size + col) * 4;

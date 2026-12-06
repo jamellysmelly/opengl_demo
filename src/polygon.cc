@@ -48,6 +48,30 @@ constexpr float square_vertices[66] = {
       0.5f,  -0.5f,   0.0f,   0.0f,   0.0f,   1.0f,  0.0f,  0.0f,  1.0f,  1.0f,  0.0f,
 };
 
+// The ground plane as two triangles in the XZ plane, vertices running
+// counter-clockwise seen from above (+Y) so the cross product of two edges
+// points along the declared +Y normal (the same CCW rule the square and
+// cube tables follow — verified by the edge cross product, since a wrong
+// winding here would light the floor from below).
+//
+// This is the arena *floor* quad, not a generic plane: its UVs span
+// 0..plane_uv_repeats (not 0..1) so the grid texture — one tile per UV
+// unit, REPEAT-wrapped — lays down one grid cell per world unit across the
+// floor. The floor entity scales the unit quad (positions ±0.5) up to the
+// arena size; scale affects positions, not these UVs, so the cell count is
+// fixed here. See Scene::build_game_level() for the floor entity.
+constexpr int plane_uv_repeats = 8; // one grid cell per world unit
+constexpr float plane_vertices[66] = {
+    // north-west, south-east, north-east
+     -0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+      0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  8.0f,  8.0f,
+      0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  1.0f,  8.0f,  0.0f,
+    // north-west, south-west, south-east
+     -0.5f,   0.0f,  -0.5f,   0.0f,   1.0f,   0.0f,  1.0f,  0.0f,  0.0f,  0.0f,  0.0f,
+     -0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  1.0f,  0.0f,  0.0f,  8.0f,
+      0.5f,   0.0f,   0.5f,   0.0f,   1.0f,   0.0f,  0.0f,  0.0f,  1.0f,  8.0f,  8.0f,
+};
+
 // The cube as 12 triangles (2 per face; position, normal, colour, UV per
 // vertex). Every vertex of a face carries that face's normal (flat shading:
 // no smooth normals, which keeps the lighting readable on a cube) and its
@@ -115,6 +139,8 @@ const MeshData mesh_data_square{square_vertices, 6,
                                 static_cast<int>(PolygonType::Square)};
 const MeshData mesh_data_cube{cube_vertices, 36,
                               static_cast<int>(PolygonType::Cube)};
+const MeshData mesh_data_plane{plane_vertices, 6,
+                               static_cast<int>(PolygonType::Plane)};
 
 const MeshData &mesh_data_for(PolygonType type) {
     switch (type) {
@@ -124,10 +150,12 @@ const MeshData &mesh_data_for(PolygonType type) {
         return mesh_data_square;
     case PolygonType::Cube:
         return mesh_data_cube;
+    case PolygonType::Plane:
+        return mesh_data_plane;
     }
-    // Unreachable while PolygonType has exactly these three values; the
+    // Unreachable while PolygonType has exactly these four values; the
     // throw (rather than a silent fallback to one of the meshes) means a
-    // future fourth enum value cannot hide behind a wrong-but-plausible
+    // future fifth enum value cannot hide behind a wrong-but-plausible
     // default.
     throw std::runtime_error("mesh_data_for: unknown PolygonType value");
 }

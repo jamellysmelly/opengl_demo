@@ -22,6 +22,7 @@
 #include <glm/gtc/matrix_transform.hpp> // glm::mix
 
 #include "polygon.hh"
+#include "texture.hh" // TextureKind (the material's texture choice)
 
 // The scene layer (Phase 3): a flat list of entities — one transform,
 // one mesh, one material each. There is deliberately no scene graph:
@@ -34,9 +35,11 @@
 // The scene's material: what the textured shader multiplies its sampled
 // texture by. Each entity carries its own, so entities can differ without
 // touching the Renderer. The base colour is edited from the GUI; the
-// texture is the Renderer's sample texture (procedural — see texture.hh).
+// texture is one of the Renderer's procedural textures (Checkerboard or
+// Grid — see texture.hh), picked per entity.
 struct Material {
     glm::vec3 base_colour = glm::vec3(1.00f, 1.00f, 1.00f);
+    TextureKind texture = TextureKind::Checkerboard;
 };
 
 // A physics body: an entity's velocity, kept here (in the scene layer)

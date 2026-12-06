@@ -14,13 +14,6 @@ is open — never a changelog.
 - **Game features (decided 2026-12-06):** small game-feel additions on top
   of the proving game. Design decisions settled with the owner; executed and
   removed from this file as each lands (lifecycle rule).
-  - **Textured grid floor** — a large quad at y≈0 so the player is not
-    floating in space. A new `Plane` mesh in polygon.hh's table + a
-    procedural grid texture in texture.hh (a variation on the checkerboard
-    generator), added as a normal scene entity drawn with the existing
-    textured shader (zero renderer changes). Visual only; the physics ground
-    plane stays a `PhysicsWorld` constant. Decide whether it also goes in
-    `build_demo_level()` or the game level only.
   - **Click-drag orbit camera** — mouse drag turns the view (orbit, not
     FPS). Surface mouse motion/buttons in `Platform` (it owns the poll loop
     and F11); drive the camera's yaw (existing `current_rotate_angle`) plus

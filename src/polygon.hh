@@ -26,7 +26,7 @@
 // entity.hh (Phase 3 moved the scene's material and selection there).
 
 // The supported polygon types.
-enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };
+enum class PolygonType { Triangle = 0, Square = 1, Cube = 2, Plane = 3 };
 
 // All vertices are interleaved as 3 position floats + 3 normal floats +
 // 3 colour floats + 2 UV floats (stride of 44 bytes; position offset 0,
@@ -48,6 +48,7 @@ struct MeshData {
 extern const MeshData mesh_data_triangle;
 extern const MeshData mesh_data_square;
 extern const MeshData mesh_data_cube;
+extern const MeshData mesh_data_plane;
 
 // The mesh data for a polygon type. Throws std::runtime_error on an
 // unknown enum value (a future fourth value cannot hide behind a

@@ -68,8 +68,9 @@ void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
     // does not affect the sphere pickup test, which is rotation-independent.
     // Done here, in the simulation, alongside the player's motion; the
     // rotation is deliberately not interpolated (entity.hh), and a 60 Hz
-    // spin is smooth without it.
-    for (size_t i = 1; i < scene.size(); ++i) {
+    // spin is smooth without it. Starts at first_collectible_index to skip
+    // the player (0) and the floor (1).
+    for (size_t i = first_collectible_index; i < scene.size(); ++i) {
         Entity &collectible = scene.get(i);
         collectible.rotation_y += collectible_spin_speed * dt;
     }
@@ -77,9 +78,11 @@ void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
     // Pickup: a collectible whose sphere overlaps the player's is
     // collected and *removed* from the scene (erase shifts the tail down,
     // so the scan below re-checks the same index after a removal — the
-    // next collectible slid into it). The player is always entity 0 and
-    // never removed, so its index is stable.
-    for (size_t i = 1; i < scene.size(); /* no ++: a removal shifts */) {
+    // next collectible slid into it). The player (0) and the floor (1) are
+    // at fixed indices and never removed, so the scan starts at
+    // first_collectible_index and the collectible indices stay stable.
+    for (size_t i = first_collectible_index; i < scene.size();
+         /* no ++: a removal shifts */) {
         const Entity &collectible = scene.get(i);
         if (entities_overlap(player, pickup_radius, collectible,
                              collectible.scale * 0.5f)) {

@@ -273,6 +273,8 @@ void ImGuiHandler::present_scene_window(const SceneView &scene) {
             label = "square";
         } else if (entity.mesh == &mesh_data_triangle) {
             label = "triangle";
+        } else if (entity.mesh == &mesh_data_plane) {
+            label = "plane";
         }
         char button_label[64];
         std::snprintf(button_label, sizeof(button_label), "%s #%zu%s", label,

@@ -37,3 +37,17 @@ inline constexpr int sample_texture_squares = 8;
 // is UV v = 0) with the checkerboard pattern. Pure data: no GL, no
 // allocation — the caller owns the buffer.
 void generate_sample_texture(uint8_t *pixels);
+
+// The grid texture: one tile of the floor's grid pattern, the same size as
+// the sample texture. A dark cell with a bright line along its +u and +v
+// edges; because the texture wraps with REPEAT and the floor quad's UVs run
+// 0..plane_uv_repeats (one UV unit per world unit — see polygon.cc), the
+// lines form a seamless grid across the whole floor.
+// Fills `pixels` (sample_texture_size^2 RGBA bytes, same layout as
+// generate_sample_texture). Pure data: no GL, no allocation.
+void generate_grid_texture(uint8_t *pixels);
+
+// Which procedural texture an entity's material samples (the Renderer owns
+// one GL texture per kind; Material picks). Kept as an enum, not a GL id:
+// the texture layer must not know about GL.
+enum class TextureKind { Checkerboard = 0, Grid = 1 };

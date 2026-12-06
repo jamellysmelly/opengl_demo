@@ -67,6 +67,14 @@ class Game {
     // Scene::build_game_level()).
     static constexpr int collectible_count = 6;
 
+    // The index of the first collectible in the scene. The level's
+    // conventions (Scene::build_game_level): entity 0 is the player,
+    // entity 1 is the arena floor (never a collectible), so the
+    // collectibles start at 2. The Game's spin and pickup loops begin here
+    // to skip the player and the floor; both are at fixed indices and never
+    // removed, so the collectible indices below them stay stable.
+    static constexpr size_t first_collectible_index = 2;
+
     // (Re)starts the game against the given scene: rebuilds the game
     // level, resets the counter, state, and the player's physics body.
     // The Engine calls this at startup (the default scene); R calls it
