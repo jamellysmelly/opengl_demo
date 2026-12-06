@@ -19,10 +19,10 @@
 
 #include "includes.hh"
 
-// The thing being drawn: a set of static meshes (triangle, square, cube),
-// the currently selected one, and the draw call (present_current_polygon).
-// The meshes are interleaved vertex data (position + colour per vertex);
-// the GL objects that hold them on the GPU (VAO/VBO) live on the Engine.
+// The mesh table: the static vertex data for each supported polygon type,
+// the current selection, and the solid colour. The GL objects that draw it
+// (VAO/VBO) and the draw call itself live in Renderer; Polygon is pure data
+// + selection, with no GL or Engine knowledge. See ROADMAP.md.
 
 // The supported polygon types.
 enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };
@@ -32,9 +32,11 @@ enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };
 struct MeshData {
     const float *vertices = nullptr;
     uint32_t vertex_count = 0;
+    // Which PolygonType this mesh belongs to. The Renderer's upload cache
+    // keys on it (meshes are only re-uploaded when it changes), so a mesh
+    // that is not one of the known types cannot collide with a cached one.
+    int polygon_id = -1;
 };
-
-class Engine;
 
 class Polygon {
   public:
@@ -114,20 +116,9 @@ class Polygon {
     // Sets the solid colour to a random value.
     void rand_colour();
 
-    // Binds the current mesh's data, sets up the vertex attributes, and
-    // draws it with the engine's current shader program.
-    void present_current_polygon(Engine *engine);
-
   private:
     // Returns a random float in 0..1.
     float random_float();
 
     std::mt19937 rng_{std::random_device{}()};
-
-    // The polygon type whose vertex data is currently uploaded to the VBO
-    // (see present_current_polygon). Initialised to a value that cannot
-    // match any real PolygonType, so the first draw always uploads.
-    // (std::optional would need <optional>; a sentinel int keeps the header
-    // dependency-free.)
-    int uploaded_polygon_ = -1;
 };

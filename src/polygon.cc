@@ -15,20 +15,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Polygon's implementation: the static mesh table and the GL draw call.
-// Everything else (state, VAO/VBO, which polygon is current) is declared in
-// polygon.hh.
+// Polygon's implementation: the mesh table lookup and the random colour.
+// The static vertex tables and the class contract are in polygon.hh; the GL
+// draw call lives in Renderer (the layering split is described in
+// ROADMAP.md).
 
-#include "engine.hh"
+#include "polygon.hh"
 
 namespace {
 
 // The mesh data for each supported polygon: a pointer into the static
 // vertex table and the number of vertices to draw. (The counts match the
 // tables: the cube is 12 triangles x 3 vertices.)
-const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3};
-const MeshData mesh_data_square{Polygon::square_vertices, 6};
-const MeshData mesh_data_cube{Polygon::cube_vertices, 36};
+const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3,
+                                  static_cast<int>(PolygonType::Triangle)};
+const MeshData mesh_data_square{Polygon::square_vertices, 6,
+                                static_cast<int>(PolygonType::Square)};
+const MeshData mesh_data_cube{Polygon::cube_vertices, 36,
+                              static_cast<int>(PolygonType::Cube)};
 
 } // namespace
 
@@ -59,70 +63,4 @@ void Polygon::rand_colour() {
 float Polygon::random_float() {
     std::uniform_real_distribution<float> distribution(0.0f, 1.0f);
     return distribution(this->rng_);
-}
-
-// Binds the current mesh's data, sets up the vertex attributes, and draws
-// it with the engine's current shader program.
-void Polygon::present_current_polygon(Engine *engine) {
-    // The mesh to draw this frame, looked up from the current polygon type.
-    const MeshData &mesh = this->current_mesh();
-
-    // Check the shader *before* touching any GL state: the pointer is a raw
-    // pointer that could in principle be null (see render_one_frame in
-    // main.cc for the same guard), and an unloaded program (id 0) would
-    // make glUseProgram a silent no-op. Binding/uploading the VBO first and
-    // checking after would mutate GL state on a context that may not exist.
-    if (engine->current_shader == nullptr ||
-        !engine->current_shader->loaded()) {
-        throw std::runtime_error(
-            "present_current_polygon: no current shader program");
-    }
-
-    // Bind the VAO, then the VBO.
-    glBindVertexArray(engine->vao);
-    glBindBuffer(GL_ARRAY_BUFFER, engine->vbo);
-
-    // Upload the current polygon's vertices, but only when the mesh changed
-    // since the last upload. The data is static per polygon type (GL's
-    // STATIC_DRAW hint says exactly that), so re-uploading every frame with
-    // glBufferData would reallocate the buffer store for nothing. The
-    // attribute pointers are part of the VAO state, so they only need
-    // setting alongside the upload.
-    // (24 bytes per vertex: 6 floats x 4 bytes = position + colour.)
-    if (this->uploaded_polygon_ != static_cast<int>(this->current_polygon)) {
-        glBufferData(GL_ARRAY_BUFFER,
-                     static_cast<GLsizeiptr>(mesh.vertex_count * 24),
-                     mesh.vertices, GL_STATIC_DRAW);
-
-        // Attribute 0: position (3 floats), stride 24, offset 0.
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (void *)0);
-        glEnableVertexAttribArray(0);
-        // Attribute 1: colour (3 floats), stride 24, offset 12.
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (void *)(3 * sizeof(float)));
-        glEnableVertexAttribArray(1);
-
-        this->uploaded_polygon_ = static_cast<int>(this->current_polygon);
-    }
-
-    // Use the current shader program (already validated above, before any
-    // GL state was touched) and upload its uniforms.
-    glUseProgram(engine->current_shader->id());
-    if (engine->current_shader == &engine->solid_colour_shader) {
-        int32_t colour_index =
-            engine->current_shader->uniform_location("solid_colour");
-        glUniform3f(colour_index, this->solid_colour.x, this->solid_colour.y,
-                    this->solid_colour.z);
-    }
-
-    // Draw all the mesh's vertices as triangles (no indices: the data is
-    // already per-triangle).
-    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(mesh.vertex_count));
-
-    ShaderProgram::log_gl_error("polygon draw");
-
-    // Unbind for future use.
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindVertexArray(0);
 }

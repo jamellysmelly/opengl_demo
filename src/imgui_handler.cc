@@ -17,11 +17,19 @@
 
 // ImGuiHandler's implementation: ImGui context setup/teardown and one draw
 // function per window. All of them are called from present_imgui(), which
-// runs once per frame (see Engine's frame loop).
+// runs once per frame (see Engine::render_one_frame()). The handler talks to
+// the Platform and Renderer it was initialized against, and mutates the
+// SceneView objects (Polygon, Camera) passed in per frame — it never
+// touches the Engine itself (see ROADMAP.md for the layering plan).
 
-#include "engine.hh"
+#include "imgui_handler.hh"
 
-void ImGuiHandler::init(Engine *engine) {
+#include "camera.hh"
+#include "platform.hh"
+#include "polygon.hh"
+#include "renderer.hh"
+
+void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     // Set up the Dear ImGui context (a process-wide singleton) and use the
     // built-in dark theme.
     //
@@ -40,11 +48,11 @@ void ImGuiHandler::init(Engine *engine) {
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
 
-    // Initialize the SDL3 platform backend and the OpenGL3 renderer backend.
-    // The GL function pointers come from GLAD (see Engine), so the backends
-    // compile against the GLAD loader.
-    if (!ImGui_ImplSDL3_InitForOpenGL(engine->window,
-                                      engine->gl_context_background)) {
+    // Initialize the SDL3 platform backend and the OpenGL3 renderer backend
+    // against the Platform's window/context. The GL function pointers come
+    // from GLAD (loaded by Platform::init()), so the backends compile
+    // against the GLAD loader.
+    if (!ImGui_ImplSDL3_InitForOpenGL(platform->window, platform->context)) {
         throw std::runtime_error(
             std::string("ImGui SDL3 backend init failed: ") + SDL_GetError());
     }
@@ -54,11 +62,16 @@ void ImGuiHandler::init(Engine *engine) {
                                  SDL_GetError());
     }
 
+    // Remember what we were initialized against, for the frame-loop readouts
+    // (the swap-interval state and the GL version strings in the main window).
+    this->platform_ = platform;
+    this->renderer_ = renderer;
+
     // Enable keyboard and gamepad navigation in the GUI. The gamepad flag
     // is set even though no gamepad subsystem is opened here: ImGui's SDL3
     // backend opens gamepads itself when one is connected (see the SDL_Init
-    // comment in Engine), so the flag just tells ImGui to accept their
-    // input when it arrives.
+    // comment in Platform::init()), so the flag just tells ImGui to accept
+    // their input when it arrives.
     ImGuiIO &io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
@@ -81,7 +94,7 @@ void ImGuiHandler::shutdown() {
 
 ImGuiHandler::~ImGuiHandler() { this->shutdown(); }
 
-void ImGuiHandler::present_close_game_popup(Engine *engine) {
+void ImGuiHandler::present_close_game_popup(bool *should_run) {
     // Open the popup; this needs to be called every frame it should be up.
     ImGui::OpenPopup("Close game?");
 
@@ -100,7 +113,7 @@ void ImGuiHandler::present_close_game_popup(Engine *engine) {
             // depends on ImGui's internal frame ordering, and closing here
             // makes the intent explicit in both branches.
             ImGui::CloseCurrentPopup();
-            engine->should_run = false;
+            *should_run = false;
         }
         // OK gets the initial focus so Enter/keyboard navigation confirms
         // it (the safer default for a "really quit?" popup).
@@ -121,7 +134,7 @@ void ImGuiHandler::present_close_game_popup(Engine *engine) {
     }
 }
 
-void ImGuiHandler::present_colour_window(Engine *engine) {
+void ImGuiHandler::present_colour_window(const SceneView &scene) {
     ImGui::Begin("Colour window");
     ImGui::Text("Manipulate the colours and more.");
 
@@ -130,44 +143,47 @@ void ImGuiHandler::present_colour_window(Engine *engine) {
     // the w is left untouched).
     ImGui::ColorEdit3("background colour", (float *)&this->background_colour);
 
-    if (engine->current_shader == &engine->solid_colour_shader) {
+    // The polygon-colour controls only make sense for the solid-colour
+    // shader; the vertex-colour shader takes its colours from the mesh.
+    if (this->renderer_->current_shader ==
+        &this->renderer_->solid_colour_shader) {
         // Edit the polygon colour.
         ImGui::ColorEdit3("polygon colour",
-                          (float *)&engine->polygon.solid_colour);
+                          (float *)&scene.polygon->solid_colour);
 
         // Click to get a random polygon colour.
         if (ImGui::Button("Random polygon colour")) {
-            engine->polygon.rand_colour();
+            scene.polygon->rand_colour();
         }
         // Display the current solid colour as hex.
         ImGui::SameLine();
         ImGui::Text("= #%02X%02X%02X",
-                    (int)(engine->polygon.solid_colour.x * 255.f),
-                    (int)(engine->polygon.solid_colour.y * 255.f),
-                    (int)(engine->polygon.solid_colour.z * 255.f));
+                    (int)(scene.polygon->solid_colour.x * 255.f),
+                    (int)(scene.polygon->solid_colour.y * 255.f),
+                    (int)(scene.polygon->solid_colour.z * 255.f));
     }
     ImGui::End();
 }
 
-void ImGuiHandler::present_camera_window(Engine *engine) {
+void ImGuiHandler::present_camera_window(const SceneView &scene) {
     ImGui::Begin("Camera window");
     ImGui::Text("Manipulate the camera angles and more.");
 
     // Click a button to select the rotation axis.
     if (ImGui::Button("Rotate camera on X-axis")) {
-        engine->camera.current_rotate_axis = CameraAxis::X;
+        scene.camera->current_rotate_axis = CameraAxis::X;
     }
     if (ImGui::Button("Rotate camera on Y-axis")) {
-        engine->camera.current_rotate_axis = CameraAxis::Y;
+        scene.camera->current_rotate_axis = CameraAxis::Y;
     }
     if (ImGui::Button("Rotate camera on Z-axis")) {
-        engine->camera.current_rotate_axis = CameraAxis::Z;
+        scene.camera->current_rotate_axis = CameraAxis::Z;
     }
 
     // Display the current rotation axis.
-    if (engine->camera.current_rotate_axis == CameraAxis::X) {
+    if (scene.camera->current_rotate_axis == CameraAxis::X) {
         ImGui::Text("Current rotation axis: X");
-    } else if (engine->camera.current_rotate_axis == CameraAxis::Y) {
+    } else if (scene.camera->current_rotate_axis == CameraAxis::Y) {
         ImGui::Text("Current rotation axis: Y");
     } else {
         ImGui::Text("Current rotation axis: Z");
@@ -175,8 +191,8 @@ void ImGuiHandler::present_camera_window(Engine *engine) {
 
     // Click to reset the rotation.
     if (ImGui::Button("Reset rotation")) {
-        engine->camera.current_rotate_axis = CameraAxis::Y;
-        engine->camera.current_rotate_angle = rotate_angle_min;
+        scene.camera->current_rotate_axis = CameraAxis::Y;
+        scene.camera->current_rotate_angle = rotate_angle_min;
     }
 
     // Click to toggle auto-rotate.
@@ -186,56 +202,57 @@ void ImGuiHandler::present_camera_window(Engine *engine) {
 
     // The rotation angle as radians and degrees.
     ImGui::Text("Current rotation angle (radians): %f",
-                engine->camera.current_rotate_angle);
+                scene.camera->current_rotate_angle);
     ImGui::Text("(degrees): %f",
-                glm::degrees(engine->camera.current_rotate_angle));
+                glm::degrees(scene.camera->current_rotate_angle));
 
     // Sliders for the current camera position.
     ImGui::Text("Current position");
-    ImGui::SliderFloat("x", &engine->camera.current_trans_vec.x, -4.3f, 4.3f);
-    ImGui::SliderFloat("y", &engine->camera.current_trans_vec.y, -2.0f, 2.0f);
-    ImGui::SliderFloat("z", &engine->camera.current_trans_vec.z, -6.0f, 0.0f);
+    ImGui::SliderFloat("x", &scene.camera->current_trans_vec.x, -4.3f, 4.3f);
+    ImGui::SliderFloat("y", &scene.camera->current_trans_vec.y, -2.0f, 2.0f);
+    ImGui::SliderFloat("z", &scene.camera->current_trans_vec.z, -6.0f, 0.0f);
 
     // Click to reset the camera position.
     if (ImGui::Button("Reset position")) {
-        engine->camera.current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);
+        scene.camera->current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);
     }
 
     ImGui::End();
 }
 
-void ImGuiHandler::present_polygon_window(Engine *engine) {
+void ImGuiHandler::present_polygon_window(const SceneView &scene) {
     ImGui::Begin("Polygon window");
     ImGui::Text("Manipulate the polygon type and more.");
 
     if (ImGui::Button("Triangle")) {
-        engine->polygon.current_polygon = PolygonType::Triangle;
+        scene.polygon->current_polygon = PolygonType::Triangle;
     }
     if (ImGui::Button("Square")) {
-        engine->polygon.current_polygon = PolygonType::Square;
+        scene.polygon->current_polygon = PolygonType::Square;
     }
     if (ImGui::Button("Cube")) {
-        engine->polygon.current_polygon = PolygonType::Cube;
+        scene.polygon->current_polygon = PolygonType::Cube;
     }
 
     ImGui::End();
 }
 
-void ImGuiHandler::present_shader_window(Engine *engine) {
+void ImGuiHandler::present_shader_window() {
     ImGui::Begin("Shader window");
     ImGui::Text("Manipulate the shaders and more.");
 
     if (ImGui::Button("Solid colour shader")) {
-        engine->current_shader = &engine->solid_colour_shader;
+        this->renderer_->current_shader = &this->renderer_->solid_colour_shader;
     }
     if (ImGui::Button("Vertex colour shader")) {
-        engine->current_shader = &engine->vertex_colour_shader;
+        this->renderer_->current_shader =
+            &this->renderer_->vertex_colour_shader;
     }
 
     ImGui::End();
 }
 
-void ImGuiHandler::present_main_window(Engine *engine) {
+void ImGuiHandler::present_main_window() {
     ImGui::Begin("Main window");
 
     // Check boxes that toggle the other windows.
@@ -245,8 +262,8 @@ void ImGuiHandler::present_main_window(Engine *engine) {
     ImGui::Checkbox("Polygon window", &this->show_polygon_window);
 
     // Display the current OpenGL version and renderer.
-    ImGui::Text("OpenGL version: %s", engine->opengl_version);
-    ImGui::Text("Renderer: %s", engine->opengl_renderer);
+    ImGui::Text("OpenGL version: %s", this->platform_->opengl_version);
+    ImGui::Text("Renderer: %s", this->platform_->opengl_renderer);
 
     // Display the current FPS. ImGui reports Framerate = FLT_MAX on the
     // very first frame (no frame-time history yet), which would print an
@@ -270,9 +287,10 @@ void ImGuiHandler::present_main_window(Engine *engine) {
         }
     }
     // Show the state the driver is actually using, so it is obvious whether
-    // the requested mode took effect.
-    int32_t swap = engine->current_swap_interval();
-    if (engine->frame_limit_set_failed()) {
+    // the requested mode took effect. (Engine::apply_frame_limit() issues
+    // the requests; the failure flag is its report of the last attempt.)
+    int32_t swap = this->platform_->query_swap_interval();
+    if (this->frame_limit_set_failed) {
         // The driver refused to change the swap interval at all: say so,
         // rather than silently showing a state we never managed to set.
         ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f),
@@ -288,7 +306,7 @@ void ImGuiHandler::present_main_window(Engine *engine) {
     ImGui::End();
 }
 
-void ImGuiHandler::present_imgui(Engine *engine) {
+void ImGuiHandler::present_imgui(const SceneView &scene, bool *should_run) {
     // Start the Dear ImGui frame. The two backend NewFrames must be called
     // in this order (OpenGL3, then SDL3) before ImGui::NewFrame, and
     // present_imgui() itself runs after the 3D scene has been drawn, so
@@ -298,26 +316,26 @@ void ImGuiHandler::present_imgui(Engine *engine) {
     ImGui::NewFrame();
 
     if (this->show_colour_window) {
-        this->present_colour_window(engine);
+        this->present_colour_window(scene);
     }
     if (this->show_camera_window) {
-        this->present_camera_window(engine);
+        this->present_camera_window(scene);
     }
     if (this->show_shader_window) {
-        this->present_shader_window(engine);
+        this->present_shader_window();
     }
     if (this->show_polygon_window) {
-        this->present_polygon_window(engine);
+        this->present_polygon_window(scene);
     }
     if (this->show_close_game_popup) {
-        this->present_close_game_popup(engine);
+        this->present_close_game_popup(should_run);
     }
 
     // The custom main window is always shown.
-    this->present_main_window(engine);
+    this->present_main_window();
 
     // Build the draw list and upload it to the GPU. The background is
-    // already cleared by Engine::begin_frame().
+    // already cleared by Renderer::begin_frame().
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     ShaderProgram::log_gl_error("imgui draw");

@@ -19,15 +19,36 @@
 
 #include "includes.hh"
 
-// The GUI: owns the Dear ImGui context and backend bindings, holds every
-// user-visible setting the Engine and Camera read (colours, polygon type,
-// camera parameters, frame limiting), and draws all windows each frame.
+#include "camera.hh"
+#include "polygon.hh"
+
+// The GUI (the tools layer): owns the Dear ImGui context and backend
+// bindings, holds every user-visible setting the Engine and Camera read
+// (colours, polygon type, camera parameters, frame limiting), and draws all
+// windows each frame.
 //
 // It is constructed by the Engine but initialized later (init() needs a
 // live window and GL context), and is the last thing torn down before the
-// GL context is destroyed (it releases a font texture).
+// GL context is destroyed (it releases a font texture). It talks to the
+// Platform (for the window/context at init, the swap-interval readout and
+// the GL version strings) and the Renderer (for the shader selection)
+// rather than to the Engine, so the tools layer does not depend on the
+// orchestrator. The one thing it cannot avoid touching is the Engine's
+// should_run flag (the close popup's OK button sets it); that arrives as an
+// out-pointer per present_imgui() call, keeping the dependency to a bool
+// rather than an Engine&. See ROADMAP.md for the layering plan.
 
-class Engine;
+class Platform;
+class Renderer;
+
+// The scene objects the GUI edits, passed in per frame by the Engine (which
+// owns them). A narrow view — not the Engine — so the tools layer does not
+// depend on the orchestrator. The pointers are valid for the duration of
+// the present_imgui() call.
+struct SceneView {
+    Polygon *polygon = nullptr;
+    Camera *camera = nullptr;
+};
 
 // Owns the Dear ImGui context and backend bindings, and draws all GUI
 // windows.
@@ -56,8 +77,10 @@ class ImGuiHandler {
     // Engine constructor calls init() once the window and GL context exist.
     ImGuiHandler() = default;
 
-    // Creates the ImGui context and initializes the backends.
-    void init(Engine *engine);
+    // Creates the ImGui context and initializes the backends against the
+    // given Platform's window/context. Throws std::runtime_error on any
+    // failure.
+    void init(Platform *platform, Renderer *renderer);
 
     ~ImGuiHandler();
 
@@ -69,27 +92,44 @@ class ImGuiHandler {
     ImGuiHandler(const ImGuiHandler &) = delete;
     ImGuiHandler &operator=(const ImGuiHandler &) = delete;
 
-    // Draws all GUI windows and renders the draw data. (The background
-    // colour is applied by Engine::begin_frame(), not here — the GUI is
-    // drawn on top of it.)
-    void present_imgui(Engine *engine);
+    // Draws all GUI windows and renders the draw data. The scene objects it
+    // edits (polygon, camera) are passed in by the Engine, which owns them;
+    // the handler mutates them but does not own them. should_run is the
+    // Engine's main-loop flag, passed as a pointer so the close popup's OK
+    // button can end the run without the handler knowing the Engine exists.
+    // (The background colour is applied by Renderer::begin_frame(), not
+    // here — the GUI is drawn on top of it.)
+    void present_imgui(const SceneView &scene, bool *should_run);
 
     // Returns the per-frame time budget in seconds for the current limiter.
     // Returns 0.0 if there is no limit (uncapped).
     double frame_time_budget() const;
 
+    // True if the most recent attempt to change the swap interval failed
+    // (some drivers do not support changing it at runtime). Owned here
+    // because the GUI is the only consumer (the orange "could not set"
+    // line); Engine::apply_frame_limit() is the only writer.
+    bool frame_limit_set_failed = false;
+
   private:
     // One function per window, each drawn only when its toggle is on
     // (present_imgui decides). The main window is always drawn; it is the
     // hub that switches the others on and off.
-    void present_close_game_popup(Engine *engine);
-    void present_colour_window(Engine *engine);
-    void present_camera_window(Engine *engine);
-    void present_polygon_window(Engine *engine);
-    void present_shader_window(Engine *engine);
-    void present_main_window(Engine *engine);
+    void present_close_game_popup(bool *should_run);
+    void present_colour_window(const SceneView &scene);
+    void present_camera_window(const SceneView &scene);
+    void present_polygon_window(const SceneView &scene);
+    void present_shader_window();
+    void present_main_window();
 
     // Whether ImGui was successfully initialized (so the destructor does
     // not tear down a context that was never created).
     bool initialized = false;
+
+    // The Platform and Renderer the GUI was initialized against (for the
+    // window/context at init and the swap-interval + GL-version readouts).
+    // Set by init(); null until then. The Engine owns both and outlives
+    // the GUI, so these stay valid for the GUI's lifetime.
+    Platform *platform_ = nullptr;
+    Renderer *renderer_ = nullptr;
 };

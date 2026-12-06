@@ -1,0 +1,121 @@
+/*
+ * Copyright (C) 2022-2026 Jamal Royce Smith <smellyjamelly@shaw.ca>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// The platform layer: owns the SDL video subsystem, the window, and the GL
+// context, and exposes the raw platform primitives the rest of the engine is
+// built on (event polling, swap interval, buffer presentation). It knows
+// nothing about rendering, the scene, or the GUI — Engine (the orchestrator)
+// and Renderer sit on top of it. See ROADMAP.md for the layering plan.
+
+#pragma once
+
+#include "includes.hh"
+
+// Owns the SDL window and GL context, and the platform primitives built on
+// them. Default-construct, then init() (which throws std::runtime_error on
+// any failure). The destructor tears everything down and is safe to call
+// even if init() failed partway (every resource is null-checked).
+class Platform {
+  public:
+    // The current platform and OpenGL strings. Assigned by init() from
+    // SDL_GetPlatform()/glGetString(); both return strings with
+    // static/driver lifetime that outlive the Platform, so the raw pointers
+    // stay valid for the Platform's whole life. "unknown" until init()
+    // succeeds.
+    const char *system_platform = "unknown";
+    const char *opengl_version = "unknown";
+    const char *opengl_renderer = "unknown";
+
+    // The SDL window and GL context. Public because the ImGui backend needs
+    // them at init time; the tools-layer decoupling is a later roadmap phase
+    // (see ROADMAP.md), not an oversight.
+    SDL_Window *window = nullptr;
+    SDL_GLContext context = nullptr;
+
+    // What poll_events() observed during a cycle. F11 (fullscreen) is
+    // handled inside the platform and never surfaces as an event.
+    enum class Event {
+        None,   // nothing the engine cares about happened
+        Quit,   // quit requested (window close, WM close, Ctrl-C)
+        Escape, // the ESC key was pressed
+    };
+
+    // Sets the callback invoked for every SDL event polled (the engine uses
+    // it to feed ImGui's backend). Set it before the first poll_events()
+    // call; an empty listener is fine (events are still consumed).
+    void set_event_listener(std::function<void(const SDL_Event &)> listener);
+
+    // Polls all pending events, invoking the listener for each, and returns
+    // what the engine cares about. Quit wins over Escape if both arrive in
+    // the same cycle (the run is ending either way).
+    Event poll_events();
+
+    // Queries the window's current drawable (pixel) size — the size to
+    // render at, high-DPI handled — for width()/height() to report.
+    void update_window_size();
+    int32_t width() const { return this->win_w_; }
+    int32_t height() const { return this->win_h_; }
+
+    // Requests a swap interval (1 = vsync, 0 = uncapped). Returns false if
+    // the driver rejected it. A raw primitive: the policy of *when* to call
+    // it lives in Engine::apply_frame_limit(), not here.
+    bool set_swap_interval(int interval);
+
+    // The swap interval the driver currently reports, or -1 if it cannot be
+    // queried (which is also what some adaptive-vsync drivers report — see
+    // Engine::apply_frame_limit() for how that is handled).
+    int32_t query_swap_interval() const;
+
+    // Presents the rendered frame (swaps the buffers).
+    void present();
+
+    // Initializes SDL, creates the window and GL context (requesting an
+    // OpenGL 4.6 core context), loads GLAD through SDL's loader, and checks
+    // the driver's GL version against the supported minimum. Throws
+    // std::runtime_error on any failure (the SDL or GL message is in the
+    // error text).
+    void init();
+
+    // Tears everything down in reverse construction order: the GL context,
+    // the window, then SDL. Safe if init() failed partway.
+    ~Platform();
+
+    // Platform holds OS resources that must not be shared or copied.
+    Platform() = default;
+    Platform(const Platform &) = delete;
+    Platform &operator=(const Platform &) = delete;
+
+  private:
+    // Toggles fullscreen on the window (called on F11).
+    void toggle_full_screen();
+
+    // One event, reused on every poll_events() call (SDL_PollEvent fills it
+    // in place).
+    SDL_Event event{};
+
+    // Called for every polled event; empty until set_event_listener().
+    std::function<void(const SDL_Event &)> event_listener_;
+
+    // True once SDL_Init has succeeded, so ~Platform() only calls SDL_Quit
+    // when SDL was actually initialized.
+    bool sdl_initialised_ = false;
+
+    // The current drawable (pixel) size, refreshed by update_window_size().
+    // The initial values are also the window's creation size.
+    int32_t win_w_ = 800;
+    int32_t win_h_ = 600;
+};

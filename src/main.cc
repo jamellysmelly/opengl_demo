@@ -162,24 +162,11 @@ static void print_version() {
 }
 
 // Renders one full frame (scene + GUI) for the current engine state, in the
-// fixed order the frame must happen: input, state, 3D scene, GUI, present.
-static void render_one_frame(Engine *demo) {
-    demo->poll_events();
-    demo->begin_frame();
-    // current_shader is a raw pointer assigned in the Engine constructor;
-    // a null here means the engine was never fully constructed (or the
-    // pointer was clobbered), and every GL call below would dereference it.
-    // Fail loudly with a diagnostic instead of segfaulting.
-    if (demo->current_shader == nullptr || !demo->current_shader->loaded()) {
-        throw std::runtime_error(
-            "render_one_frame: no current shader program (Engine not "
-            "fully constructed?)");
-    }
-    demo->camera.update_view(demo, demo->current_shader->id());
-    demo->polygon.present_current_polygon(demo);
-    demo->imgui_handler.present_imgui(demo);
-    demo->end_frame();
-}
+// fixed order the frame must happen: input, state, 3D scene, GUI, present,
+// frame limit. All the ordering logic lives in Engine::render_one_frame();
+// this wrapper exists so the self test and the main loop share exactly one
+// frame path.
+static void render_one_frame(Engine *demo) { demo->render_one_frame(); }
 
 // A short headless-ish self test that exercises the code paths most likely to
 // crash (engine construction, GL context, shader compile, ImGui init, and a
@@ -197,8 +184,9 @@ static int run_selftest() {
     //    compiles the shaders, and initializes ImGui. If this throws or
     //    crashes, the demo never ran.
     auto demo = std::make_unique<Engine>();
-    std::cout << "[selftest] engine constructed. GL: " << demo->opengl_version
-              << " on " << demo->opengl_renderer << "\n";
+    std::cout << "[selftest] engine constructed. GL: "
+              << demo->platform.opengl_version << " on "
+              << demo->platform.opengl_renderer << "\n";
 
     const PolygonType polygons[] = {PolygonType::Triangle, PolygonType::Square,
                                     PolygonType::Cube};
@@ -211,8 +199,9 @@ static int run_selftest() {
     //    rotation axis gets exercised.
     for (int frame = 0; frame < 5; ++frame) {
         for (const ShaderProgram *shader :
-             {&demo->vertex_colour_shader, &demo->solid_colour_shader}) {
-            demo->current_shader = shader;
+             {&demo->renderer.vertex_colour_shader,
+              &demo->renderer.solid_colour_shader}) {
+            demo->renderer.current_shader = shader;
             for (auto polygon : polygons) {
                 demo->polygon.current_polygon = polygon;
                 for (auto axis : axes) {
@@ -246,7 +235,7 @@ static int run_selftest() {
     // Vsync on -> the driver should report a swap interval of 1.
     demo->imgui_handler.use_vsync = true;
     render_one_frame(demo.get());
-    int32_t vsync_interval = demo->current_swap_interval();
+    int32_t vsync_interval = demo->platform.query_swap_interval();
     std::cout << "[selftest] vsync on  -> driver swap interval = "
               << vsync_interval << "\n";
 
@@ -254,7 +243,7 @@ static int run_selftest() {
     demo->imgui_handler.use_vsync = false;
     demo->imgui_handler.max_fps = 60;
     render_one_frame(demo.get());
-    int32_t off_interval = demo->current_swap_interval();
+    int32_t off_interval = demo->platform.query_swap_interval();
     std::cout << "[selftest] vsync off -> driver swap interval = "
               << off_interval << "\n";
     demo->imgui_handler.use_vsync = true;
@@ -353,7 +342,7 @@ int main(int argc, char **argv) {
         auto demo = std::make_unique<Engine>();
 
         // Send intro text to the terminal.
-        std::cout << "Running on " << demo->system_platform << "...\n";
+        std::cout << "Running on " << demo->platform.system_platform << "...\n";
 
         // Main loop.
         while (demo->should_run) {

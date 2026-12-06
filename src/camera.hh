@@ -20,11 +20,10 @@
 #include "includes.hh"
 
 // The virtual camera: where the viewer looks from and how the scene is
-// oriented. It holds no GL state of its own — update_view() recomputes the
-// MVP matrix from its current parameters and uploads it to the active
-// shader.
-
-class Engine;
+// oriented. It holds no GL state of its own and knows nothing about the
+// Engine — update_matrix() recomputes the MVP from its current parameters
+// and the viewport aspect, and returns it for the Renderer to upload. See
+// ROADMAP.md for the layering plan.
 
 // The supported rotation axes. glm::rotate() expects a *normalized* axis,
 // so these are unit vectors (the old code used (0.5, 0, 0) which rotated
@@ -41,9 +40,9 @@ inline constexpr float rotate_angle_max = glm::radians(360.0f);
 
 // The camera orbits the origin: a perspective projection, a rotation about
 // the chosen axis, and a translation. The matrices are recomputed every
-// frame in update_view(); they must not be given in-class initializers that
-// depend on other members, because glm calls are not constant expressions
-// (that was the source of the old uninitialized-memory crash).
+// frame in update_matrix(); they must not be given in-class initializers
+// that depend on other members, because glm calls are not constant
+// expressions (that was the source of the old uninitialized-memory crash).
 class Camera {
   public:
     // The camera's three adjustable parameters (all edited from the GUI):
@@ -53,9 +52,14 @@ class Camera {
     glm::vec3 current_rotate_axis = CameraAxis::Y;
     glm::vec3 current_trans_vec = glm::vec3(0.0f, 0.0f, -2.0f);
 
-    // Recomputes the MVP matrix for the current window size and uploads it
-    // to the given shader program. Advances the angle if auto-rotate is on.
-    void update_view(Engine *engine, uint32_t shader_program_id);
+    // Recomputes the MVP matrix for the current window size and returns it
+    // (the Renderer uploads it). Advances the angle if auto_rotate is on.
+    //
+    // auto_rotate is passed in rather than read from a member so the Camera
+    // stays independent of whatever owns the toggle (today the GUI); the
+    // aspect is the window's width/height in pixels.
+    glm::mat4 update_matrix(int32_t window_width, int32_t window_height,
+                            bool auto_rotate);
 
   private:
     glm::mat4 projection_ = glm::mat4(1.0f);
