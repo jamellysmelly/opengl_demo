@@ -77,9 +77,10 @@ is open — never a changelog.
    non-inverted (2026-12-06, owner: "up seems down, left seems right" —
    the path had inherited the orbit's grab-world signs; orbit stays
    grab-the-world, FPS steers the camera, so the two modes deliberately
-   use opposite signs). **Remaining:** the owner's *interactive*
-   feel-check — F1 toggle, mouse-look (now corrected), GUI clickability,
-   WASD-now-camera-relative in both modes, wheel chase view. The
+   use opposite signs; the owner confirmed the corrected look feels
+   right, 2026-12-06). **Remaining:** the owner's *interactive*
+   feel-check — F1 toggle, GUI clickability, WASD-now-camera-relative
+   in both modes, wheel chase view (mouse-look feel: confirmed). The
    visual-bug discussion is
    settled and shipped (2026-12-06): the checkerboard is softened
    (`138caf3`), mipmaps + a linear min filter kill the grazing-angle
