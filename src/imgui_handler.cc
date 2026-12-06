@@ -48,6 +48,13 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
 
+    // No persistent window-layout file: imgui.ini used to be written to
+    // the working directory after every run (per-machine state leaking
+    // into the source tree). Disabling it here means ImGui never writes
+    // one — which also covers the destructor case, since ImGui's
+    // shutdown-time save checks this same pointer.
+    this->disable_settings_file();
+
     // Initialize the SDL3 platform backend and the OpenGL3 renderer backend
     // against the Platform's window/context. The GL function pointers come
     // from GLAD (loaded by Platform::init()), so the backends compile
@@ -77,6 +84,10 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
     this->initialized = true;
+}
+
+void ImGuiHandler::disable_settings_file() {
+    ImGui::GetIO().IniFilename = nullptr;
 }
 
 void ImGuiHandler::shutdown() {
