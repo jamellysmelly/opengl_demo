@@ -127,10 +127,12 @@ void Engine::render_one_frame() {
         this->imgui_handler.show_close_game_popup = true;
     }
 
-    // Sample the keyboard after the event poll (a key released in this
-    // frame's events is already gone from the state array) and before the
-    // simulation reads it.
-    this->input.update();
+    // Sample the keyboard and gamepad after the event poll (a key or
+    // button released in this frame's events is already gone from the state
+    // array) and before the simulation reads it. The Platform owns the pad
+    // handle (platform.hh); a null pad is fine — the keyboard drives
+    // everything alone.
+    this->input.update(this->platform.gamepad());
 
     // Asset hot-reload (F5): re-read the shader and sound files from
     // disk. Both reloads are failure-tolerant (a broken edit keeps the
@@ -174,6 +176,16 @@ void Engine::render_one_frame() {
     } else {
         this->update_camera_from_mouse();
     }
+
+    // The right-stick look (both modes; gated on the GUI's nav focus —
+    // see apply_gamepad_look()). Uses the frame's wall-clock time so the
+    // look rate is the same at any frame rate (the camera path is
+    // per-frame, not per fixed step — same as the mouse paths above).
+    // Runs *before* update_matrix() below, so the camera is final for
+    // this frame's draw; the NavActive gate reads the GUI state present_imgui()
+    // left from last frame (the same one-frame-late dispatch the mouse
+    // paths live with).
+    this->apply_gamepad_look(this->last_frame_dt_s);
 
     // Interpolate the scene for this frame's render: blend each entity's
     // translation between the last two simulated states by the accumulator
@@ -233,6 +245,13 @@ void Engine::advance_simulation() {
         std::chrono::steady_clock::now();
     double frame_s = std::chrono::duration<double>(now - last).count();
     last = now;
+
+    // Publish the measured frame time for the per-frame camera paths (the
+    // gamepad look multiplies its rate by it — see apply_gamepad_look()).
+    // The very first frame measures ~0 (last is initialized at construction);
+    // a near-zero dt simply means the look does not move that frame, which
+    // is correct.
+    this->last_frame_dt_s = static_cast<float>(frame_s);
 
     // A wildly long frame (first frame after a breakpoint, a suspended
     // laptop) would ask for thousands of steps; the cap makes the
@@ -415,6 +434,51 @@ void Engine::update_camera_first_person() {
         this->platform.set_relative_mouse_mode(false);
         this->pointer_lock_held_ = false;
     }
+}
+
+void Engine::apply_gamepad_look(float dt) {
+    // The right stick steers the view yaw/pitch the same way the mouse
+    // looks do — camera-steering, not grab-the-world — in *both* camera
+    // modes. The gate is ImGui's NavActive: it is true only while a GUI
+    // window holds navigation focus (and ImGui's SDL3 backend reports the
+    // pad), i.e. exactly "the GUI is handling gamepad input right now" —
+    // the gamepad analogue of the mouse paths' WantCaptureMouse gate.
+    // ImGui has no WantCaptureGamepad flag; NavActive is the precise
+    // signal. When the GUI is hidden (the default startup state) nothing
+    // is focused, NavActive stays false, and the stick drives the camera;
+    // with the GUI up and a window focused, the stick belongs to ImGui's
+    // navigation instead.
+    //
+    // NavActive is read as present_imgui() left it: last frame's GUI nav
+    // state (the frame order runs the camera before the GUI frame). That
+    // is the same one-frame-late dispatch the mouse paths already live
+    // with — WantCaptureMouse is last frame's flag too (see
+    // update_camera_from_mouse()) — and a one-frame lag in handing the
+    // stick over is invisible.
+    if (ImGui::GetIO().NavActive) {
+        return;
+    }
+
+    const glm::vec2 look = this->input.look_vector();
+    if (look.x == 0.0f && look.y == 0.0f) {
+        return; // Centred (or no pad): nothing to do, skip the clamp too.
+    }
+
+    // The signs match the first-person mouse-look's camera-steering
+    // convention: stick right (SDL +X) turns the view right, stick down
+    // (SDL +Y, "positive down") looks down. The SDL-down Y sign is exactly
+    // the mouse's yrel-down sign, so this is the same += pair the
+    // mouse-look path uses (see update_camera_first_person()). The rate is
+    // per-second (look_speed), so the look is the same at any frame rate.
+    this->camera.yaw += look.x * Input::look_speed * dt;
+    this->camera.pitch += look.y * Input::look_speed * dt;
+    this->camera.clamp_parameters();
+
+    // No mode split is needed: the orbit rig places the eye from the
+    // yaw/pitch/target (T·R), so writing the angles *is* the orbit turn —
+    // the target stays put (the stick looks, it does not strafe the orbit
+    // centre), exactly like the mouse drag. First-person re-solves the eye
+    // from the yaw/pitch every frame anyway (update_camera_first_person()).
 }
 
 void Engine::toggle_view_mode() {

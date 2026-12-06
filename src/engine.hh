@@ -103,7 +103,9 @@ class Engine {
     // as many fixed updates as the accumulated time allows (capped so a
     // stall cannot spawn an update avalanche). The render interpolates
     // between simulated states in the game slice; nothing consumes that
-    // yet, so there is no return value.
+    // yet, so there is no return value. The measured wall-clock frame time
+    // is stored in last_frame_dt_s for the per-frame camera paths (the
+    // gamepad look is rate-independent; see apply_gamepad_look()).
     void advance_simulation();
 
     // One fixed update step (dt seconds): reads the input and moves the
@@ -132,6 +134,15 @@ class Engine {
     // in render_one_frame() (the F1 action).
     void update_camera_first_person();
 
+    // The gamepad's right-stick look, applied in *both* camera modes (the
+    // stick steers the view yaw/pitch the same way the mouse does —
+    // camera-steering, not grab-the-world). Gated on ImGui's NavActive:
+    // when the GUI has gamepad navigation focus, the stick belongs to the
+    // GUI, not the camera (the same dispatch rule WantCaptureMouse gives
+    // the mouse). `dt` is the frame time in seconds (the look is
+    // rate-independent).
+    void apply_gamepad_look(float dt);
+
     // Switches the camera's view mode (F1). Entering first-person keeps the
     // current yaw (the view direction carries over) and resets the pitch to
     // the horizon; leaving it restores the orbit target (the origin). The
@@ -158,6 +169,12 @@ class Engine {
     // Wall-clock time not yet simulated, in seconds (the fixed-timestep
     // accumulator; see advance_simulation()).
     double accumulator_s = 0.0;
+
+    // The wall-clock time of the last measured frame, in seconds
+    // (advance_simulation()). The per-frame camera paths (the gamepad
+    // look) multiply their rates by it so the result is the same at any
+    // frame rate.
+    float last_frame_dt_s = 0.0f;
 
     // How far into the next fixed step the render should interpolate
     // (0..1; set by advance_simulation(), consumed by the render).

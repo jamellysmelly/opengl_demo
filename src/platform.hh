@@ -81,6 +81,23 @@ class Platform {
     // missed frame cannot double-count motion).
     const MouseState &mouse_state() const { return this->mouse_; }
 
+    // The Platform's gamepad (the first one that connected; null when none
+    // is). The Platform owns it — it opens on SDL_EVENT_GAMEPAD_ADDED and
+    // closes on SDL_EVENT_GAMEPAD_REMOVED — and the Input layer reads its
+    // buttons/axes through it. A gamepad is optional: the demo runs fine
+    // without one, so a failed open is a logged warning, never an error.
+    SDL_Gamepad *gamepad() const { return this->gamepad_; }
+
+    // Opens the gamepad with the given instance id as the Platform's
+    // tracked pad (the GAMEPAD_ADDED handler). Logs a warning and leaves
+    // gamepad_ null if SDL refuses (the gamepad is optional).
+    void open_gamepad(SDL_JoystickID instance_id);
+
+    // The device name of the Platform's gamepad ("" when none is
+    // connected) — the console line when one connects, and the GUI's
+    // readout of what it sees.
+    const std::string &gamepad_name() const { return this->gamepad_name_; }
+
     // Requests relative mouse mode (pointer lock): the cursor is hidden,
     // grabbed to the window, and mouse motion is reported raw regardless of
     // the cursor position — the FPS mouse-look needs it. Returns false if
@@ -155,6 +172,16 @@ class Platform {
     // One event, reused on every poll_events() call (SDL_PollEvent fills it
     // in place).
     SDL_Event event{};
+
+    // The first connected gamepad (null when none is connected; see
+    // gamepad()). Owned by the Platform: opened on GAMEPAD_ADDED, closed on
+    // GAMEPAD_REMOVED.
+    SDL_Gamepad *gamepad_ = nullptr;
+
+    // The connected gamepad's device name ("" when none; see
+    // gamepad_name()). Copied at connect time because SDL_GetGamepadName()
+    // is only valid while the gamepad is open.
+    std::string gamepad_name_;
 
     // The mouse state of the last poll cycle (see MouseState above).
     MouseState mouse_{};

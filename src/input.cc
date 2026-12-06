@@ -15,14 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The input layer's implementation: sampling the keyboard into named
-// actions. No GL, no Engine knowledge (see input.hh for the contract).
+// The input layer's implementation: sampling the keyboard and gamepad into
+// named actions. No GL, no Engine knowledge (see input.hh for the contract).
 
 #include "input.hh"
 
-#include <algorithm> // std::copy (the press-edge state snapshot)
+#include <algorithm> // std::copy (the press-edge state snapshot), std::abs
 
-void Input::update() {
+void Input::update(SDL_Gamepad *gamepad) {
     // SDL_GetKeyboardState returns the live keyboard state array, indexed
     // by SDL_Scancode (SDL3's stable, layout-independent key ids — WASD
     // and the arrows mean the same physical keys on any layout). The array
@@ -34,17 +34,55 @@ void Input::update() {
             "Input::update: SDL_GetKeyboardState returned null (SDL not "
             "initialized?)");
     }
+
     // Remember last cycle's states for pressed()'s edge detection, before
     // this cycle overwrites them.
     std::copy(std::begin(this->states_), std::end(this->states_),
               std::begin(this->previous_states_));
+
+    // The sticks, sampled fresh every cycle (the Engine reads the right one
+    // through look_vector(); move_direction() reads the left one). Zeroed
+    // when no pad is connected so a stale value cannot leak in.
+    this->look_ = glm::vec2(0.0f);
+    this->move_stick_ = glm::vec2(0.0f);
+    if (gamepad != nullptr) {
+        // The left stick's Y is negated on the way in: SDL reports stick
+        // axes positive *down*, but the camera frame's forward is -Z, so
+        // "stick up = forward" means flipping the raw Y here. The X is left
+        // as-is: stick right = +X = the camera's right. (The right stick is
+        // *not* negated: the Engine applies the same SDL-down sign when it
+        // turns the look vector into pitch — see apply_gamepad_look().)
+        this->move_stick_ =
+            glm::vec2(deadzone_axis(SDL_GetGamepadAxis(
+                          gamepad, SDL_GAMEPAD_AXIS_LEFTX)),
+                      -deadzone_axis(SDL_GetGamepadAxis(
+                          gamepad, SDL_GAMEPAD_AXIS_LEFTY)));
+        this->look_ = glm::vec2(deadzone_axis(
+                                    SDL_GetGamepadAxis(
+                                        gamepad, SDL_GAMEPAD_AXIS_RIGHTX)),
+                                deadzone_axis(
+                                    SDL_GetGamepadAxis(
+                                        gamepad, SDL_GAMEPAD_AXIS_RIGHTY)));
+    }
+
     for (int i = 0; i <= static_cast<int>(InputAction::ToggleGui); ++i) {
-        // An action is down while *any* of its bound keys is held.
+        // An action is down while *any* of its bindings is active — the
+        // keyboard's scancodes and the pad's buttons OR together, so either
+        // device alone drives every action (see input.hh).
         bool down = false;
         for (SDL_Scancode key : keys[i]) {
             if (key != SDL_SCANCODE_UNKNOWN && keyboard[key]) {
                 down = true;
                 break;
+            }
+        }
+        if (!down && gamepad != nullptr) {
+            for (SDL_GamepadButton button : buttons[i]) {
+                if (button != SDL_GAMEPAD_BUTTON_INVALID &&
+                    SDL_GetGamepadButton(gamepad, button)) {
+                    down = true;
+                    break;
+                }
             }
         }
         this->states_[i] = down;
@@ -84,9 +122,33 @@ glm::vec3 Input::move_direction() const {
     if (this->down(InputAction::MoveRight)) {
         direction.x += 1.0f;
     }
+
+    // The analog left stick, blended in after the digital actions. Its axes
+    // already carry the camera's sign convention (update() negated the raw
+    // Y: stick up = forward = -Z, stick left = left = -X), so they drop
+    // straight into the z/x components; its magnitude scales the result, so
+    // a half-pushed stick moves at half speed. Holding a key while the
+    // stick is centred still moves at full key speed (the stick adds
+    // zero).
+    direction.x += this->move_stick_.x;
+    direction.z += this->move_stick_.y;
+
     float length = glm::length(direction);
     if (length > 0.0f) {
         direction /= length;
     }
     return direction;
+}
+
+float Input::deadzone_axis(Sint16 raw) {
+    // Normalize to about -1..1, then deadzone + rescale (see the header).
+    float value = static_cast<float>(raw) / 32767.0f;
+    if (std::abs(raw) <= stick_deadzone) {
+        return 0.0f;
+    }
+    // Rescale: the deadzone edge maps to 0, full deflection to 1.0, so the
+    // stick's relative travel stays linear past the deadzone.
+    float edge = static_cast<float>(stick_deadzone) / 32767.0f;
+    float sign = value < 0.0f ? -1.0f : 1.0f;
+    return sign * (std::abs(value) - edge) / (1.0f - edge);
 }

@@ -75,10 +75,11 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     this->renderer_ = renderer;
 
     // Enable keyboard and gamepad navigation in the GUI. The gamepad flag
-    // is set even though no gamepad subsystem is opened here: ImGui's SDL3
-    // backend opens gamepads itself when one is connected (see the SDL_Init
-    // comment in Platform::init()), so the flag just tells ImGui to accept
-    // their input when it arrives.
+    // is set even though the gamepad subsystem is opened by the Platform
+    // (platform.hh), not here: ImGui's SDL3 backend opens the gamepads it
+    // needs for GUI navigation itself (its own open handles — the same
+    // device can be open in both places at once), so the flag just tells
+    // ImGui to accept their input when it arrives.
     ImGuiIO &io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;

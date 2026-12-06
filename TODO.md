@@ -83,9 +83,9 @@ is open — never a changelog.
      distance_max comment in camera.hh that references it.
   5. Verification: rebuild + `./build/demo --selftest` on real hardware,
      and per the standing regression rule, dump the framebuffer with the
-     probe (`/tmp/opencode/sky_dump.cc` pattern, still on this machine)
-     for any camera/render change — a green selftest says nothing about
-     rendered content. Also re-check the selftest's camera sweep
+     probe (the framebuffer-dump pattern recorded in the regression note
+     below) for any camera/render change — a green selftest says nothing
+     about rendered content. Also re-check the selftest's camera sweep
      (main.cc step 3: pitch ±0.3, target y = 0) still passes with the new
      clamp (it should: those parameters are far above the floor limit).
   After it lands: remove this entry (lifecycle rule), record the commit in
@@ -177,8 +177,8 @@ is open — never a changelog.
   (`T(target)·T(0,0,+distance)·R` puts the scene at view-space z = +4.5,
   *behind* the -Z-looking camera → black screen). The selftest could not
   catch it (pixel check = viewport + clear colour only). **The
-  framebuffer-dump probe is the tool for camera/render changes:**
-  `/tmp/opencode/scene_dump.cc` (build: link the demo's .cc.o files except
+  framebuffer-dump probe is the tool for camera/render changes:** a
+  throwaway scene_dump.cc (build: link the demo's .cc.o files except
   main.cc.o against `_deps/sdl3-build/libSDL3.a libglad.a libimgui.a` +
   the GLX/OpenGL .so's; include paths: src, glm-src, sdl3-src/include,
   imgui-src + imgui-src/backends, deps/glad/include). If /tmp was cleared,
@@ -189,17 +189,12 @@ is open — never a changelog.
   lands (lifecycle rule).
   - ~~**Click-drag orbit camera**~~ — superseded by the camera entry above
     (merged into it 2026-12-06); removed when that lands.
-  - **Full gamepad support + unified bindings** — every action (current and
-    future) binds on keyboard *and* gamepad. Refactor `Input`'s binding
-    table so each `InputAction` maps to a list of bindings (scancode *or*
-    gamepad button); `update()` samples both devices and ORs into action
-    state. Add `SDL_INIT_GAMECONTROLLER` (update the now-stale platform.cc
-    comment), open the first gamepad, handle connect/disconnect. Add an
-    analog move axis (left stick, deadzoned) feeding `move_direction()`;
-    right stick → camera orbit. Same ImGui `WantCaptureGame` gate. Reverses
-    the "gamepad deferred" decision below (removed when this lands). Note:
-    the camera reshape above changes what "right stick → camera orbit"
-    targets (yaw/pitch, not axis+angle).
+  - ~~**Full gamepad support + unified bindings**~~ — shipped 2026-12-06.
+    Every action binds on keyboard *and* gamepad; `Input` samples both and
+    ORs into action state; the Platform owns the pad (connect/disconnect);
+    left stick walks (analog, deadzoned), right stick looks (analog,
+    deadzoned); ImGui's `NavActive` gate hands the stick to the GUI when it
+    has focus. (The earlier "gamepad deferred" decision is reversed.)
 
 ## Planned next
 

@@ -65,7 +65,13 @@ compile guards, not tested targets.
 * **F11** – toggle fullscreen.
 * **Mouse / GUI** – everything else is driven from the ImGui windows
   (left-drag orbits the camera in orbit mode).
-* **Gamepad** – navigate the GUI (handled by ImGui's SDL3 backend).
+* **Gamepad** – full support: the left stick walks (analog, deadzoned),
+  the right stick looks (analog, deadzoned), A jumps, B restarts, X toggles
+  the GUI, Y toggles the view mode, Start reloads assets, and the D-pad
+  walks. Every action the keyboard has, the pad has too; either device alone
+  drives the game, and both together simply OR. The GUI's gamepad navigation
+  (ImGui's SDL3 backend) also works: bring the GUI up, tab into a window, and
+  the stick hands over to ImGui's navigation.
 
 ## Command line:
 * **`./build/demo --version`** (or `-v`) – print the version, build info, and the dependency versions it was compiled against.

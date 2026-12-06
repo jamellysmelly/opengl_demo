@@ -101,6 +101,35 @@ Platform::Event Platform::poll_events() {
             break;
         }
 
+        case SDL_EVENT_GAMEPAD_ADDED:
+            // The Platform tracks the *first* gamepad (the Input layer's
+            // device). SDL posts this event for pads already plugged in at
+            // SDL_Init() time too, so a controller connected before launch
+            // is picked up here as well. A second pad is ignored (the toy
+            // engine has one player slot); the warning keeps the choice
+            // visible instead of silent.
+            if (this->gamepad_ == nullptr) {
+                this->open_gamepad(this->event.gdevice.which);
+            } else {
+                std::cout << "Info: a second gamepad was ignored (the demo "
+                             "plays with the first one)\n";
+            }
+            break;
+
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            // Drop the pad if it is the one being tracked (a different
+            // pad's removal is not our business).
+            if (this->gamepad_ != nullptr &&
+                SDL_GetGamepadID(this->gamepad_) ==
+                    this->event.gdevice.which) {
+                std::cout << "Info: gamepad disconnected ("
+                          << this->gamepad_name_ << ")\n";
+                SDL_CloseGamepad(this->gamepad_);
+                this->gamepad_ = nullptr;
+                this->gamepad_name_.clear();
+            }
+            break;
+
         default:
             break;
         }
@@ -133,6 +162,25 @@ bool Platform::set_relative_mouse_mode(bool enabled) {
 bool Platform::relative_mouse_mode() const {
     return this->window != nullptr &&
            SDL_GetWindowRelativeMouseMode(this->window);
+}
+
+void Platform::open_gamepad(SDL_JoystickID instance_id) {
+    // Open the device by its instance id (the event's payload). A failure
+    // (SDL refused the open, e.g. the device vanished mid-event) is a
+    // warning, not an error: the gamepad is optional, and the keyboard
+    // keeps working.
+    SDL_Gamepad *pad = SDL_OpenGamepad(instance_id);
+    if (pad == nullptr) {
+        std::cerr << "Warning: could not open gamepad: " << SDL_GetError()
+                  << "\n";
+        return;
+    }
+    this->gamepad_ = pad;
+    // Copy the name now: SDL_GetGamepadName() is only valid while the
+    // gamepad is open, and the GUI/console want it later.
+    const char *name = SDL_GetGamepadName(pad);
+    this->gamepad_name_ = name != nullptr ? name : "gamepad";
+    std::cout << "Gamepad connected: " << this->gamepad_name_ << "\n";
 }
 
 void Platform::update_window_size() {
@@ -185,11 +233,13 @@ void Platform::toggle_full_screen() {
 void Platform::init() {
     std::cout << "Initializing Platform...\n";
 
-    // Initialize SDL (video + audio: the window, the GL context, and the
-    // audio subsystem the Audio layer opens its stream from). ImGui's SDL3
-    // backend opens gamepads it tracks itself, so no gamepad subsystem is
-    // initialised here.
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
+    // Initialize SDL (video + audio + gamepad: the window, the GL context,
+    // the audio subsystem the Audio layer opens its stream from, and the
+    // gamepad subsystem the Platform's own gamepad tracking opens devices
+    // through). ImGui's SDL3 backend opens the gamepads it needs for GUI
+    // navigation separately (its own open handles; both can hold the same
+    // device open at once).
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         throw std::runtime_error(std::string("SDL_Init failed: ") +
                                  SDL_GetError());
     }
@@ -303,6 +353,10 @@ Platform::~Platform() {
     // null-checked, so a destructor run after a failed init() (only some
     // of these were created) is safe. The GL context is destroyed before
     // the window because the context belongs to the window.
+    if (this->gamepad_ != nullptr) {
+        SDL_CloseGamepad(this->gamepad_);
+        this->gamepad_ = nullptr;
+    }
     if (this->context != nullptr) {
         SDL_GL_DestroyContext(this->context);
         this->context = nullptr;

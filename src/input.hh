@@ -19,14 +19,25 @@
 
 #include "includes.hh"
 
-// The input layer (Phase 4): named actions built from polled keyboard
-// state. The game asks "is MoveForward down?" — never "was scancode 51
-// pressed?" — so the binding table below is the single place controls are
-// defined. Pure state: no GL, no Engine knowledge, no SDL events (the keys
-// are polled with SDL_GetKeyboardState, which is the right tool for held
-// movement; ImGui sees the events separately through the Platform's
-// listener). Gamepad is deliberately not here yet — a scope decision
-// recorded in TODO.md, not an oversight.
+// The input layer (Phase 4): named actions built from the *polled* state of
+// two devices — the keyboard and the gamepad. The game asks "is MoveForward
+// down?" — never "was scancode 51 pressed?" — so the binding table below is
+// the single place controls are defined. Every action binds on keyboard
+// *and* gamepad: the keyboard binds scancodes (WASD, arrows, the function
+// keys), the pad binds Xbox-layout buttons (A jumps, B restarts, X toggles
+// the GUI, Y the view mode, Start reloads, the D-pad walks), and an action
+// is down while any of its bindings is active — so either device alone
+// drives every action, and both together simply OR. Pure state: no GL, no
+// Engine knowledge, no SDL events (the keyboard is polled with
+// SDL_GetKeyboardState, the pad with SDL_GetGamepadButton — the right tools
+// for held movement; ImGui sees the events separately through the
+// Platform's listener, and the Engine gates the game's pad use on
+// io.NavActive so the GUI and the game never fight over the pad).
+//
+// The sticks (left = movement, right = camera look) are analog, not
+// actions: they are sampled into their own state with a deadzone, and
+// move_direction() blends the left stick with the digital movement
+// actions.
 
 // The named actions the game understands. Movement covers the XZ plane:
 // the actions map to a direction in the *camera's* frame (W = forward,
@@ -47,36 +58,72 @@ enum class InputAction {
 
 class Input {
   public:
-    // Refreshes the action states from the current keyboard. Must be called
-    // once per frame, after the event poll (so a key released in the same
-    // frame is seen) and before the game reads the actions. Throws
-    // std::runtime_error if SDL reports no keyboard state (SDL was not
-    // initialized — a programming error, not a runtime condition).
-    void update();
+    // The stick deadzone in SDL axis units (|axis| <= this reads as
+    // centred). SDL's own gamepad docs suggest 8000 (~24% travel); the
+    // same number keeps the stick from drifting when the thumb rests near
+    // the centre.
+    static constexpr Sint16 stick_deadzone = 8000;
 
-    // True while the action's keys are held. Any action queried before the
-    // first update() reads as not-down (nothing was ever sampled).
+    // The right-stick camera-look gain in radians per second at full
+    // deflection (the Engine multiplies by the frame time). Chosen so a
+    // full-push look crosses the screen in roughly a second — quick enough
+    // to feel responsive, slow enough to steer.
+    static constexpr float look_speed = 6.0f;
+
+    // Refreshes the action states from the current keyboard and gamepad.
+    // `gamepad` is the Platform's tracked pad (platform.hh) or null when
+    // none is connected — a null pad is fine: the keyboard drives every
+    // action alone. Must be called once per frame, after the event poll (so
+    // a key or button released in the same frame is seen) and before the
+    // game reads the actions. Throws std::runtime_error if SDL reports no
+    // keyboard state (SDL was not initialized — a programming error, not a
+    // runtime condition).
+    void update(SDL_Gamepad *gamepad);
+
+    // True while the action's bindings (keys or gamepad buttons) are held.
+    // Any action queried before the first update() reads as not-down
+    // (nothing was ever sampled).
     bool down(InputAction action) const;
 
-    // True on the frame an action's keys *first* went down (the press
+    // True on the frame an action's bindings *first* went down (the press
     // edge), false on every other frame. Discrete actions (toggles,
     // reloads) must use this — down() stays true for the whole hold, so
     // per-frame consumers would repeat the action every frame.
     bool pressed(InputAction action) const;
 
-    // A direction vector for the four movement actions, normalized: (0,0,0)
-    // when nothing (or diagonally opposing keys) is held, unit length for
+    // A direction vector for the movement, normalized: (0,0,0) when
+    // nothing (or diagonally opposing bindings) is held, unit length for
     // one direction, ~0.707 for a diagonal. The Y component is always 0 —
     // the game moves on the XZ plane. The vector is in the *camera's* frame
     // (forward = -Z, the view's direction); the Game rotates it by the
     // camera's yaw before moving the player (see game.cc). The Game
     // multiplies the result by its speed and the fixed timestep.
+    //
+    // The analog left stick is blended in *after* the digital actions: its
+    // magnitude scales the result (a half-pushed stick moves at half
+    // speed), and its axes share the camera's sign convention (stick up =
+    // forward), so a stick-driven diagonal is not faster than a single
+    // direction. Keys and stick together simply add up.
     glm::vec3 move_direction() const;
 
+    // The right stick's normalized look vector for this frame (each axis
+    // about -1..1, 0 inside the deadzone; y is positive *down*, SDL's
+    // convention — the Engine flips it for the pitch). Zero when no pad is
+    // connected. The Engine multiplies by look_speed and the frame time.
+    glm::vec2 look_vector() const { return this->look_; }
+
   private:
-    // The bound scancodes per action (the whole binding table). SDL3's
-    // keyboard state array is indexed by SDL_Scancode; WASD and the arrows
-    // are both bound so either hand position works.
+    // The deadzone + rescale one raw SDL axis (-32768..32767) to about
+    // -1..1: inside the deadzone it reads as 0, outside it is rescaled so
+    // the deadzone edge maps to 0 and full deflection to 1.0 (the stick's
+    // relative travel stays linear past the deadzone — a half-push is half
+    // speed, the feel a player expects).
+    static float deadzone_axis(Sint16 raw);
+
+    // The bound scancodes per action (the keyboard half of the binding
+    // table). SDL3's keyboard state array is indexed by SDL_Scancode; WASD
+    // and the arrows are both bound so either hand position works. The
+    // array is parallel to InputAction (one row per action; -1 = unbound).
     static constexpr SDL_Scancode keys[][2] = {
         {SDL_SCANCODE_W, SDL_SCANCODE_UP},     // MoveForward
         {SDL_SCANCODE_S, SDL_SCANCODE_DOWN},   // MoveBack
@@ -89,6 +136,23 @@ class Input {
         {SDL_SCANCODE_F2, SDL_SCANCODE_UNKNOWN}, // ToggleGui
     };
 
+    // The bound gamepad buttons per action (the pad half of the binding
+    // table), the Xbox layout: A jumps, B restarts, X toggles the GUI, Y
+    // toggles the view mode, Start reloads assets, and the D-pad walks.
+    // Parallel to InputAction, like keys[]; SDL_GAMEPAD_BUTTON_INVALID
+    // (-1) = unbound. Every action the keyboard has, the pad has too.
+    static constexpr SDL_GamepadButton buttons[][2] = {
+        {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_INVALID},
+        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_INVALID},
+        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_INVALID},
+        {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_INVALID},
+        {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_INVALID}, // B: restart
+        {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_INVALID}, // A: jump
+        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_INVALID},
+        {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_INVALID}, // Y: view
+        {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_INVALID}, // X: GUI
+    };
+
     // The current state of each action, one bool per enum value, refreshed
     // by update().
     bool states_[static_cast<int>(InputAction::ToggleGui) + 1] = {};
@@ -96,4 +160,11 @@ class Input {
     // The previous cycle's states, for pressed()'s press-edge detection.
     bool previous_states_[static_cast<int>(InputAction::ToggleGui) +
                           1] = {};
+
+    // The right stick, deadzoned and normalized (see look_vector()).
+    glm::vec2 look_{};
+
+    // The left stick, deadzoned and normalized (the movement analog; see
+    // move_direction()). Sampled in update() alongside look_.
+    glm::vec2 move_stick_{};
 };
