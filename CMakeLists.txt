@@ -41,6 +41,41 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 include(FetchContent)
+include(CheckCXXSourceCompiles)
+
+# Probe for glibc, to bake the version this binary requires into the
+# --version output (the rule: a binary runs only on glibc >= its build
+# host, so building the portable one on the oldest target machine matters).
+# On glibc systems, compile a tiny program against <gnu/libc-version.h>
+# (the header exists exactly when glibc does); if it compiles, link it and
+# capture the version string. On anything else (musl, macOS, Windows) the
+# probe fails and no define is set, so the "Requires: glibc" line is not
+# emitted there — the demo must not "crap out" on platforms without glibc.
+set(_glibc_probe_source
+    "#include <gnu/libc-version.h>
+     #include <stdio.h>
+     int main(void) { printf(\"%s\", gnu_get_libc_version()); return 0; }")
+set(_glibc_version "")
+check_cxx_source_compiles("${_glibc_probe_source}" GLIBC_HEADER_FOUND)
+if(GLIBC_HEADER_FOUND)
+    # try_run() takes a real source file (it infers the language from the
+    # extension), so write the probe into the build tree and run it.
+    set(_glibc_probe_src "${CMAKE_BINARY_DIR}/CMakeFiles/glibc-probe-src.cc")
+    file(WRITE "${_glibc_probe_src}" "${_glibc_probe_source}")
+    try_run(_glibc_probe_result _glibc_probe_exit
+            SOURCES "${_glibc_probe_src}"
+            RUN_OUTPUT_VARIABLE _glibc_version)
+    if(_glibc_version STREQUAL "")
+        # The probe program compiled but its output did not come through
+        # (e.g. cross-compiling, where the binary cannot be run): do not
+        # guess — just omit the line.
+        message(STATUS "glibc probe compiled but produced no output; "
+                       "the 'Requires: glibc' line will be omitted")
+    endif()
+endif()
+if(NOT _glibc_version STREQUAL "")
+    message(STATUS "glibc detected at configure time: ${_glibc_version}")
+endif()
 
 # GLM and Dear ImGui are fetched as plain sources (their CMake projects are
 # not used), so FetchContent_Populate is called directly. On CMake >= 3.30
@@ -134,14 +169,19 @@ target_link_libraries(demo PRIVATE
     OpenGL::GL
     Threads::Threads)
 
-# The build type, for the --version output. Multi-config generators
-# (Visual Studio, Xcode) leave CMAKE_BUILD_TYPE empty at configure time, in
-# which case --version reports "unspecified".
+# The build type for the --version output (reported as "unspecified" when
+# the generator is multi-config, e.g. Visual Studio or Xcode, where the
+# build type is chosen at build time rather than configure time). The
+# glibc version (probed above, empty on non-glibc systems) is baked in
+# here too.
 if(CMAKE_BUILD_TYPE)
     set(_demo_build_type "${CMAKE_BUILD_TYPE}")
 else()
     set(_demo_build_type "unspecified")
 endif()
 target_compile_definitions(demo PRIVATE DEMO_BUILD_TYPE="${_demo_build_type}")
+if(NOT _glibc_version STREQUAL "")
+    target_compile_definitions(demo PRIVATE DEMO_GLIBC_VERSION="${_glibc_version}")
+endif()
 
 target_compile_options(demo PRIVATE -Wall -Wextra)

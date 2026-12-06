@@ -23,7 +23,19 @@
 #include "engine.hh"
 
 #include <cstring>
+#include <ctime>
+#include <iomanip> // std::get_time
+#include <sstream>
 #include <string>
+
+// glibc version reporting. gnu_get_libc_version() exists only on glibc
+// systems (Linux): Windows and macOS have no glibc — they link the MSVC
+// runtime DLLs / libSystem instead — so this whole block is compiled out
+// on those platforms and the --version "Requires: glibc" line is simply
+// never printed there.
+#ifdef __GLIBC__
+#include <gnu/libc-version.h>
+#endif
 
 // The build type for the --version output (set by CMakeLists.txt; the
 // fallback keeps the file compilable outside the CMake build).
@@ -87,9 +99,31 @@ static std::string platform_id() {
 // actually got built (it follows scripts/update_deps.py automatically).
 static void print_version() {
     std::cout << demo_version << std::endl;
+    // The build date, xmrig-style, formatted rather than raw __DATE__
+    // ("Dec  5 2026" has a double space before single-digit days).
+    std::tm build_time{};
+    std::istringstream date_stream(__DATE__);
+    date_stream >> std::get_time(&build_time, "%b %d %Y");
+    char build_date[32];
+    std::strftime(build_date, sizeof(build_date), "%b %e %Y", &build_time);
     std::cout << "Built with: " << compiler_id() << " (" << cpp_standard()
               << ", " << DEMO_BUILD_TYPE << ") on " << platform_id()
-              << std::endl;
+              << " built " << build_date << std::endl;
+#ifdef __GLIBC__
+    // The glibc version this binary was built against (baked in by CMake)
+    // is the minimum its target machine must have: a binary runs only on
+    // glibc >= its build host. Show the running machine's glibc next to
+    // it, but only when the two differ (the common case is identical, and
+    // repeating it would just be noise).
+    {
+        const char *running = gnu_get_libc_version();
+        std::cout << "Requires: glibc " DEMO_GLIBC_VERSION;
+        if (std::strcmp(running, DEMO_GLIBC_VERSION) != 0) {
+            std::cout << " (this machine has " << running << ")";
+        }
+        std::cout << std::endl;
+    }
+#endif
     std::cout << "Dependencies: SDL3 "
               << SDL_MAJOR_VERSION << "." << SDL_MINOR_VERSION << "."
               << SDL_MICRO_VERSION << ", GLAD " << GLAD_GENERATOR_VERSION

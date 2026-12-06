@@ -22,3 +22,4 @@ __pycache__/
 *.exe
 *.user
 .DS_Store
+HANDOFF.md
