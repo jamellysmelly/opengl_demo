@@ -21,21 +21,6 @@
 
 #include "engine.hh"
 
-// The fixed simulation timestep (seconds per update step). The simulation
-// always advances in exact 1/60 s increments; the render happens whenever
-// the frame happens and interpolates between the last two simulated states
-// (see advance_simulation()). Chosen as the classic "fix your timestep"
-// value: fine enough that movement looks smooth, coarse enough that the
-// numbers stay readable.
-inline constexpr float fixed_timestep_s = 1.0f / 60.0f;
-
-// The most simulated steps one frame may run. The accumulator is capped at
-// this many steps so a stall (a debugger pause, a window drag) cannot make
-// the next frame try to catch up with hundreds of updates -- the simulation
-// simply falls behind, which for a toy game is the sane behaviour (the
-// alternative, "spiral of death", burns the CPU trying to recover).
-inline constexpr int max_update_steps_per_frame = 5;
-
 Engine::Engine() {
     std::cout << "Initializing Engine...\n";
 
@@ -49,10 +34,11 @@ Engine::Engine() {
     // work.)
     this->renderer.init();
 
-    // Build the hardcoded level (Phase 3): the Scene is pure data, so this
-    // needs no GL context — but it runs here, next to the other init, so
-    // the Engine is fully assembled by the time the first frame draws.
-    this->scene.build_demo_level();
+    // Build the proving game's level (Phase 4) as the default scene: the
+    // Game owns the simulation; the Scene is pure data, so this needs no
+    // GL context — but it runs here, next to the other init, so the
+    // Engine is fully assembled by the time the first frame draws.
+    this->game.start(this->scene);
 
     // Initialize the GUI now that the window and GL context exist. This is
     // done *after* every other member is constructed, so the handler can
@@ -141,10 +127,14 @@ void Engine::render_one_frame() {
     this->input.update();
 
     // Advance the simulation by the wall-clock time since the last frame,
-    // in fixed steps (see advance_simulation()). The game slice will make
-    // the render interpolate between simulated states; until then the
-    // simulation runs but nothing consumes its output per frame.
+    // in fixed steps (see advance_simulation()).
     this->advance_simulation();
+
+    // Interpolate the scene for this frame's render: blend each entity's
+    // translation between the last two simulated states by the accumulator
+    // fraction. The simulation's exact positions are restored afterwards
+    // (Scene::interpolate), so this is purely a draw-time effect.
+    this->scene.interpolate(this->interpolation_alpha);
 
     this->platform.update_window_size();
     this->apply_frame_limit();
@@ -182,15 +172,15 @@ void Engine::render_one_frame() {
 void Engine::advance_simulation() {
     // The accumulator pattern (Gaffer On Games, "Fix Your Timestep"): keep
     // the wall-clock time not yet simulated, run whole fixed steps until
-    // what is left is under one step. The simulation therefore always runs
+    // what is left is under one step, and hand the remainder to the render
+    // as an interpolation fraction. The simulation therefore always runs
     // at exactly 60 Hz of game time regardless of the render rate.
     static std::chrono::steady_clock::time_point last =
         std::chrono::steady_clock::now();
 
     std::chrono::steady_clock::time_point now =
         std::chrono::steady_clock::now();
-    double frame_s =
-        std::chrono::duration<double>(now - last).count();
+    double frame_s = std::chrono::duration<double>(now - last).count();
     last = now;
 
     // A wildly long frame (first frame after a breakpoint, a suspended
@@ -206,14 +196,18 @@ void Engine::advance_simulation() {
         this->update(fixed_timestep_s);
         this->accumulator_s -= fixed_timestep_s;
     }
+
+    // How far into the *next* step we are: the render interpolates the
+    // entities between their previous and current states by this fraction
+    // (Scene::interpolate, called just before drawing).
+    this->interpolation_alpha =
+        static_cast<float>(this->accumulator_s / fixed_timestep_s);
 }
 
 void Engine::update(float dt) {
-    // Placeholder until the game slice lands: the fixed-timestep machinery
-    // runs (the accumulator advances, this is called 60 times per second of
-    // game time) but nothing simulates yet. The game slice replaces this
-    // body with the Game's update call.
-    (void)dt;
+    // The fixed simulation step: the game reads the already-sampled input
+    // and mutates the scene (movement, pickups, win state). See game.hh.
+    this->game.update(this->scene, this->input, dt);
 }
 
 void Engine::end_frame() {

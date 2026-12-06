@@ -181,6 +181,7 @@ add_executable(demo
     src/camera.cc
     src/entity.cc
     src/input.cc
+    src/game.cc
     src/polygon.cc
     src/imgui_handler.cc
     src/shader_program.cc

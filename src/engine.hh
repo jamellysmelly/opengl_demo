@@ -21,11 +21,28 @@
 
 #include "camera.hh"
 #include "entity.hh"
+#include "game.hh"
 #include "imgui_handler.hh"
 #include "input.hh"
 #include "platform.hh"
 #include "polygon.hh"
 #include "renderer.hh"
+
+// The fixed simulation timestep (seconds per update step). The simulation
+// always advances in exact 1/60 s increments; the render happens whenever
+// the frame happens and interpolates between the last two simulated states
+// (see Engine::advance_simulation()). Chosen as the classic "fix your
+// timestep" value: fine enough that movement looks smooth, coarse enough
+// that the numbers stay readable. Lives in the header because the selftest
+// drives the update path directly with it.
+inline constexpr float fixed_timestep_s = 1.0f / 60.0f;
+
+// The most simulated steps one frame may run. The accumulator is capped at
+// this many steps so a stall (a debugger pause, a window drag) cannot make
+// the next frame try to catch up with hundreds of updates -- the simulation
+// simply falls behind, which for a toy game is the sane behaviour (the
+// alternative, "spiral of death", burns the CPU trying to recover).
+inline constexpr int max_update_steps_per_frame = 5;
 
 // The orchestrator: owns the Platform (SDL window + GL context), the
 // Renderer (GL resources + draw calls), and the scene/tools objects
@@ -49,6 +66,7 @@ class Engine {
     Scene scene{};
     Camera camera{};
     Input input{};
+    Game game{};
     ImGuiHandler imgui_handler{};
 
     // Initializes the Platform and Renderer, wires the event listener and
@@ -100,4 +118,8 @@ class Engine {
     // Wall-clock time not yet simulated, in seconds (the fixed-timestep
     // accumulator; see advance_simulation()).
     double accumulator_s = 0.0;
+
+    // How far into the next fixed step the render should interpolate
+    // (0..1; set by advance_simulation(), consumed by the render).
+    float interpolation_alpha = 0.0f;
 };

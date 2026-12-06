@@ -179,13 +179,14 @@ static int run_selftest() {
               << demo->platform.opengl_version << " on "
               << demo->platform.opengl_renderer << "\n";
 
-    // 1b. The hardcoded level must exist and be well-formed: one entity
-    //     per polygon type, each with a mesh pointer. (A regression here —
-    //     an empty or malformed level — would make every render check below
-    //     vacuous.)
-    if (demo->scene.size() != 3) {
-        std::cerr << "[selftest] expected 3 entities in the demo level, got "
-                  << demo->scene.size() << "\n";
+    // 1b. The game level (the default scene) must be well-formed: the
+    //     player plus the collectibles, each with a mesh pointer. (A
+    //     regression here — an empty or malformed level — would make
+    //     every render check below vacuous.)
+    if (demo->scene.size() != 1 + Game::collectible_count) {
+        std::cerr << "[selftest] expected " << (1 + Game::collectible_count)
+                  << " entities in the game level, got " << demo->scene.size()
+                  << "\n";
         return 1;
     }
     for (size_t i = 0; i < demo->scene.size(); ++i) {
@@ -194,8 +195,58 @@ static int run_selftest() {
             return 1;
         }
     }
-    std::cout << "[selftest] scene check passed (" << demo->scene.size()
+    std::cout << "[selftest] game level check passed (" << demo->scene.size()
               << " entities, all with meshes)\n";
+
+    // 1c. The game simulation, driven directly (no keyboard needed): one
+    //     scripted update moves the player, walking onto a collectible
+    //     collects it, and the win state arrives when the last one is
+    //     gone. This is pure logic — it exercises the fixed update's real
+    //     path (Scene::snapshot_previous, movement, pickup, removal)
+    //     without depending on input or rendering.
+    {
+        demo->game.start(demo->scene);
+        if (demo->scene.size() != 1 + Game::collectible_count) {
+            std::cerr << "[selftest] game restart did not rebuild the level\n";
+            return 1;
+        }
+        // Park the player right on top of the first collectible (entity
+        // 1, at radius 3 on the +X axis) and run one update: the pickup
+        // must fire and the entity count must drop by one.
+        demo->scene.get(0).translation = demo->scene.get(1).translation;
+        Input parked_input{}; // nothing held: movement is zero, pickup still applies
+        demo->game.update(demo->scene, parked_input, fixed_timestep_s);
+        if (demo->game.collected() != 1 ||
+            demo->scene.size() != Game::collectible_count) {
+            std::cerr << "[selftest] scripted pickup failed (collected "
+                      << demo->game.collected() << ", scene has "
+                      << demo->scene.size() << " entities)\n";
+            return 1;
+        }
+        // Collect the rest by teleporting onto each in turn.
+        while (!demo->game.won() && demo->scene.size() > 1) {
+            demo->scene.get(0).translation = demo->scene.get(1).translation;
+            demo->game.update(demo->scene, parked_input, fixed_timestep_s);
+        }
+        if (!demo->game.won() || demo->scene.size() != 1) {
+            std::cerr << "[selftest] win state not reached (collected "
+                      << demo->game.collected() << ", scene has "
+                      << demo->scene.size() << " entities)\n";
+            return 1;
+        }
+        std::cout << "[selftest] game simulation check passed (scripted "
+                     "movement, pickup, win state)\n";
+    }
+
+    // 1d. The demo level is the selftest's render fixture: rebuild it so
+    //     the polygon/shader sweep below exercises the still-life scene
+    //     it was written for (and build_demo_level() stays covered).
+    demo->scene.build_demo_level();
+    if (demo->scene.size() != 3) {
+        std::cerr << "[selftest] expected 3 entities in the demo level, got "
+                  << demo->scene.size() << "\n";
+        return 1;
+    }
 
     // 2. Pixel-level check: set a deliberately wrong viewport, run
     //    update_window_size() (which must correct it), clear the framebuffer

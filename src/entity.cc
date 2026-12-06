@@ -21,6 +21,8 @@
 
 #include "entity.hh"
 
+#include <glm/trigonometric.hpp> // std::cos/std::sin (the collectible ring)
+
 glm::mat4 Entity::transform() const {
     // Compose in the usual order: scale first, then rotate about Y, then
     // translate (glm multiplies right-to-left, so the rightmost matrix acts
@@ -62,6 +64,30 @@ Entity &Scene::get(size_t index) {
     return this->entities_[index];
 }
 
+void Scene::remove(size_t index) {
+    // Range-check first with the same message as get() (the Game removes
+    // by index; a bad index is a bug worth naming).
+    if (index >= this->entities_.size()) {
+        throw std::out_of_range("Scene::remove: entity index " +
+                                std::to_string(index) + " out of range (the "
+                                "scene has " +
+                                std::to_string(this->entities_.size()) +
+                                " entities)");
+    }
+    // erase() shifts the tail down. The GUI re-fetches by index every
+    // frame, so it survives the shift; the Game's collectible indices do
+    // not, so it re-derives them each step (see game.cc).
+    this->entities_.erase(this->entities_.begin() +
+                          static_cast<ptrdiff_t>(index));
+    if (this->selected >= static_cast<int>(this->entities_.size())) {
+        // Clamp the selection so it never dangles past the new end (the
+        // GUI checks bounds anyway, but a clamped index is friendlier).
+        this->selected = this->entities_.empty()
+                             ? -1
+                             : static_cast<int>(this->entities_.size()) - 1;
+    }
+}
+
 void Scene::build_demo_level() {
     this->entities_.clear();
 
@@ -97,6 +123,71 @@ void Scene::build_demo_level() {
 
     // The first entity is selected by default (the GUI edits it).
     this->selected = 0;
+
+    // The interpolation pair starts identical (a fresh level has no
+    // history to blend from).
+    this->snapshot_previous();
+}
+
+void Scene::build_game_level() {
+    this->entities_.clear();
+
+    // The proving game's level (Phase 4): the player cube at the centre
+    // and the collectibles scattered around it. The Game (game.hh) owns
+    // the indices and the simulation; this only places the pieces. The
+    // player is entity 0 (the Game's convention — see game.hh); the
+    // collectibles follow in the order listed.
+
+    Entity player;
+    player.mesh = &mesh_data_cube;
+    player.translation = glm::vec3(0.0f, 0.0f, 0.0f);
+    player.scale = 1.0f;
+    player.solid_colour = glm::vec4(0.2f, 0.6f, 1.0f, 1.0f);
+    this->add(player);
+
+    // A ring of collectibles at a radius of 3 units: small squares in a
+    // warm gold (the solid-colour shader's path), spread evenly so every
+    // direction has a target. The Game removes them on pickup.
+    constexpr int collectible_count = 6;
+    for (int i = 0; i < collectible_count; ++i) {
+        float angle =
+            glm::two_pi<float>() * static_cast<float>(i) /
+            static_cast<float>(collectible_count);
+        Entity collectible;
+        collectible.mesh = &mesh_data_square;
+        collectible.translation =
+            glm::vec3(3.0f * std::cos(angle), 0.0f, 3.0f * std::sin(angle));
+        collectible.scale = 0.4f;
+        collectible.solid_colour = glm::vec4(1.0f, 0.8f, 0.2f, 1.0f);
+        this->add(collectible);
+    }
+
+    // Nothing is selected: the game drives the player, not the GUI.
+    this->selected = -1;
+
+    this->snapshot_previous();
+}
+
+void Scene::snapshot_previous() {
+    for (Entity &entity : this->entities_) {
+        entity.previous_translation = entity.translation;
+    }
+}
+
+void Scene::interpolate(float alpha) {
+    if (alpha <= 0.0f) {
+        return;
+    }
+    for (Entity &entity : this->entities_) {
+        glm::vec3 current = entity.translation;
+        entity.translation =
+            glm::mix(entity.previous_translation, current, alpha);
+        // Restore the exact simulated position afterwards: the blend is a
+        // draw-time effect only, and the next update snapshots from
+        // `translation`, so leaving it blended would corrupt the
+        // simulation state.
+        entity.translation = current;
+    }
 }
 
 float Scene::random_float() {

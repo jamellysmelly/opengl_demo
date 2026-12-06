@@ -19,6 +19,8 @@
 
 #include "includes.hh"
 
+#include <glm/gtc/matrix_transform.hpp> // glm::mix
+
 #include "polygon.hh"
 
 // The scene layer (Phase 3): a flat list of entities — one transform,
@@ -52,6 +54,15 @@ struct Entity {
     glm::vec3 translation = glm::vec3(0.0f);
     float rotation_y = 0.0f;
     float scale = 1.0f;
+
+    // The translation at the *previous* fixed update, for the render's
+    // interpolation between simulated states (Engine::advance_simulation()
+    // runs updates at a fixed 60 Hz while frames happen at any rate; the
+    // render blends previous -> current by the accumulator's fraction).
+    // Only the translation is interpolated: rotation and scale change in
+    // whole steps in this toy engine, and a snapped spin is invisible at
+    // this scale. The Scene::interpolate() pass keeps the two in sync.
+    glm::vec3 previous_translation = glm::vec3(0.0f);
 
     // The entity's material (the textured shader's base colour).
     Material material{};
@@ -91,9 +102,32 @@ class Scene {
     // is representable without <optional>.
     int selected = 0;
 
-    // Replaces the scene with the hardcoded level (see the .cc for the
-    // layout). The Engine calls this once at construction.
+    // Replaces the scene with the hardcoded demo level (see the .cc for
+    // the layout). The Engine calls this for the demo/selftest scene.
     void build_demo_level();
+
+    // Replaces the scene with the proving game's level: the player cube
+    // (entity 0, the Game's convention) plus a ring of collectibles. The
+    // Engine builds this at startup as the default scene; the Game (see
+    // game.hh) simulates it.
+    void build_game_level();
+
+    // Removes the entity at `index` (the Game parks collected
+    // collectibles this way; the GUI's selection is clamped so it never
+    // dangles). Throws std::out_of_range on a bad index.
+    void remove(size_t index);
+
+    // Snapshots every entity's current translation as its previous
+    // translation — call at the start of each fixed update, so the
+    // interpolation always blends the two most recent simulated states.
+    void snapshot_previous();
+
+    // Blends every entity's translation between previous and current by
+    // `alpha` (0..1) — call once per render, after the fixed updates and
+    // before drawing. The *current* translations are restored afterwards
+    // (the blend is a draw-time effect; the simulation's state must stay
+    // exact). alpha <= 0 leaves entities at their simulated positions.
+    void interpolate(float alpha);
 
     // Returns a random float in 0..1 (the GUI's "random colour" button).
     static float random_float();
