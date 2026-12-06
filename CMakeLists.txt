@@ -31,7 +31,7 @@ cmake_minimum_required(VERSION 3.25)
 # CMake fails the configure with "Unknown arguments"). GitHub's runners
 # ship a much newer CMake, so CI never caught the mismatch.
 
-project(demo VERSION 0.1.2 LANGUAGES C CXX)
+project(demo VERSION 0.2.0 LANGUAGES C CXX)
 
 # The demo is C++20; the C standard only matters for the GLAD loader.
 set(CMAKE_CXX_STANDARD 20)
@@ -175,6 +175,8 @@ find_package(Threads REQUIRED)
 add_executable(demo
     src/main.cc
     src/engine.cc
+    src/platform.cc
+    src/renderer.cc
     src/camera.cc
     src/polygon.cc
     src/imgui_handler.cc
