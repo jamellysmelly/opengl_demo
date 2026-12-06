@@ -111,6 +111,13 @@ class Engine {
     // forward" means; today this is a placeholder until the game slice
     // lands.
     void update(float dt);
+
+    // Feeds the Platform's per-cycle mouse state into the camera:
+    // left-drag orbits (yaw/pitch), the wheel zooms (distance). Gated on
+    // ImGui's WantCaptureMouse so a GUI drag does not also spin the
+    // camera. Orbit mode only for now (the first-person mode lands with
+    // the pointer-lock slice). See the implementation.
+    void update_camera_from_mouse();
     // (Re)applies the swap interval to match the GUI's frame limit mode.
     // Compares the wanted state against the driver's current state on every
     // call (no cached state — see the implementation for why).
@@ -128,4 +135,9 @@ class Engine {
     // How far into the next fixed step the render should interpolate
     // (0..1; set by advance_simulation(), consumed by the render).
     float interpolation_alpha = 0.0f;
+
+    // True while the left mouse button is held down over the 3D view (the
+    // orbit drag; see update_camera_from_mouse()). Only the Engine writes
+    // it; render_one_frame() reads it to suppress auto-rotate mid-drag.
+    bool mouse_dragging_ = false;
 };

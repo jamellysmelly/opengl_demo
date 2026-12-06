@@ -146,6 +146,10 @@ void Engine::render_one_frame() {
     // in fixed steps (see advance_simulation()).
     this->advance_simulation();
 
+    // Mouse-drag orbit + wheel zoom (orbit mode only; the Engine reads the
+    // Platform's per-cycle mouse state and feeds it to the camera).
+    this->update_camera_from_mouse();
+
     // Interpolate the scene for this frame's render: blend each entity's
     // translation between the last two simulated states by the accumulator
     // fraction. The simulation's exact positions are restored afterwards
@@ -169,9 +173,14 @@ void Engine::render_one_frame() {
     // Compute the camera's matrices and draw the whole scene with them.
     // The camera's projection * model-view places the view; each entity's
     // transform places it within the view (draw_scene composes them).
+    // Auto-rotate is suppressed while the mouse is dragging (the user is
+    // steering the view; a spinning yaw fights the drag) and in
+    // first-person mode (the camera rides the player, not an orbit).
+    bool auto_rotate = this->imgui_handler.toggle_auto_rotate &&
+                       this->camera.mode == Camera::Mode::Orbit &&
+                       !this->mouse_dragging_;
     glm::mat4 camera_matrix = this->camera.update_matrix(
-        this->platform.width(), this->platform.height(),
-        this->imgui_handler.toggle_auto_rotate);
+        this->platform.width(), this->platform.height(), auto_rotate);
     Renderer::Lighting lighting{this->imgui_handler.light_direction,
                                 this->imgui_handler.light_colour,
                                 this->imgui_handler.ambient_colour};
@@ -226,6 +235,48 @@ void Engine::update(float dt) {
     // and mutates the scene (movement, pickups, win state) and plays its
     // sounds. See game.hh.
     this->game.update(this->scene, this->input, this->audio, dt);
+}
+
+void Engine::update_camera_from_mouse() {
+    // The mouse's state for this frame (the Platform accumulated it during
+    // the event poll). The GUI owns the mouse whenever it wants it: a drag
+    // over an ImGui window must not also spin the camera, so every mouse
+    // path here is gated on WantCaptureMouse being false (the flag ImGui
+    // sets for exactly this dispatch decision).
+    const Platform::MouseState &mouse = this->platform.mouse_state();
+    if (ImGui::GetIO().WantCaptureMouse) {
+        // The GUI took the mouse: end any drag in progress (the button may
+        // have been released over a window the platform never saw) and
+        // skip this frame's mouse work.
+        this->mouse_dragging_ = false;
+        return;
+    }
+
+    // Left-drag orbit: a press starts the drag, motion turns the camera,
+    // the release ends it. The sensitivity is per-pixel (a full window
+    // width of drag turns about half a revolution).
+    if (mouse.left_pressed) {
+        this->mouse_dragging_ = true;
+    }
+    if (this->mouse_dragging_) {
+        if (mouse.left_released) {
+            this->mouse_dragging_ = false;
+        } else {
+            constexpr float orbit_sensitivity = 0.005f; // radians per pixel
+            this->camera.yaw -= mouse.motion_x * orbit_sensitivity;
+            this->camera.pitch -= mouse.motion_y * orbit_sensitivity;
+            this->camera.clamp_parameters();
+        }
+    }
+
+    // Wheel zoom: pull the eye back from (or push it towards) the target.
+    // Positive wheel (away from the user) zooms out. The clamp lives in
+    // the camera (clamp_parameters), so an over-scroll is harmless.
+    constexpr float zoom_step = 0.4f; // world units per wheel tick
+    if (mouse.wheel_y != 0.0f) {
+        this->camera.distance += mouse.wheel_y * zoom_step;
+        this->camera.clamp_parameters();
+    }
 }
 
 void Engine::end_frame() {
