@@ -54,7 +54,8 @@ Engine::Engine() {
 }
 
 Engine::~Engine() {
-    std::cout << "Quitting...\n";
+    // (No "Quitting..." message here: ~Platform() prints it — one shutdown
+    // line, from the layer that actually tears SDL down.)
 
     // Tear down the GUI *before* the GL context goes away: ImGui releases
     // its font texture, which requires a live GL context. The explicit
