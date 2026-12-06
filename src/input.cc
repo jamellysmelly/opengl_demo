@@ -46,16 +46,17 @@ void Input::update(SDL_Gamepad *gamepad) {
     this->look_ = glm::vec2(0.0f);
     this->move_stick_ = glm::vec2(0.0f);
     if (gamepad != nullptr) {
-        // The left stick's Y is negated on the way in: SDL reports stick
-        // axes positive *down*, but the camera frame's forward is -Z, so
-        // "stick up = forward" means flipping the raw Y here. The X is left
-        // as-is: stick right = +X = the camera's right. (The right stick is
-        // *not* negated: the Engine applies the same SDL-down sign when it
-        // turns the look vector into pitch — see apply_gamepad_look().)
+        // The stick axes drop straight in, no sign flips: SDL reports the
+        // Y axis negative when the stick is pushed *up*, and the camera
+        // frame's forward is also -Z (keyboard W does z -= 1), so "stick up
+        // = forward" needs no correction — the two negatives already agree.
+        // (The first draft of this negated the Y and had forward/back
+        // inverted; caught on hardware the same day.) X is the camera's
+        // right in both conventions.
         this->move_stick_ =
             glm::vec2(deadzone_axis(SDL_GetGamepadAxis(
                           gamepad, SDL_GAMEPAD_AXIS_LEFTX)),
-                      -deadzone_axis(SDL_GetGamepadAxis(
+                      deadzone_axis(SDL_GetGamepadAxis(
                           gamepad, SDL_GAMEPAD_AXIS_LEFTY)));
         this->look_ = glm::vec2(deadzone_axis(
                                     SDL_GetGamepadAxis(
@@ -124,12 +125,12 @@ glm::vec3 Input::move_direction() const {
     }
 
     // The analog left stick, blended in after the digital actions. Its axes
-    // already carry the camera's sign convention (update() negated the raw
-    // Y: stick up = forward = -Z, stick left = left = -X), so they drop
-    // straight into the z/x components; its magnitude scales the result, so
-    // a half-pushed stick moves at half speed. Holding a key while the
-    // stick is centred still moves at full key speed (the stick adds
-    // zero).
+    // already carry the camera's sign convention (update() samples them
+    // with no flip: SDL's stick-up is -Y, the camera's forward is -Z), so
+    // they drop straight into the z/x components; its magnitude scales the
+    // result, so a half-pushed stick moves at half speed. Holding a key
+    // while the stick is centred still moves at full key speed (the stick
+    // adds zero).
     direction.x += this->move_stick_.x;
     direction.z += this->move_stick_.y;
 
