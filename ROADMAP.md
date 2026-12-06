@@ -50,10 +50,19 @@ the orchestrator at all (the Phase 3 decoupling work is already subsumed).
 
 ### Phase 2 — Assets + lighting
 
-Texture loading (single-header loader, pinned like the other deps), materials,
-directional + ambient lighting. Shaders move from C++ strings to files on
-disk with a clear error when missing (no hot-reload yet). The jump from
-"coloured triangles" to "lit scene" is what starts to *feel* like an engine.
+Directional + ambient lighting, materials, and a texture pipeline in the
+renderer. Shaders moved from C++ strings to files on disk with a clear
+error when missing (done, no hot-reload yet). The jump from "coloured
+triangles" to "lit scene" is what starts to *feel* like an engine.
+
+**Image-file loading deferred (2026-12-05):** the original plan pinned a
+single-header texture loader (stb_image), but no image library in this
+space ships versioned releases (stb and lodepng have neither tags nor
+releases), which does not fit the pinned-tarball dependency policy.
+Decision: the texture pipeline ships with a **procedurally generated**
+sample texture (no new dependency); loading real image files (stb
+SHA-pinned, or a hand-rolled PNG loader) is a later explicit decision —
+tracked in TODO.md.
 
 ### Phase 3 — Scene + entities
 

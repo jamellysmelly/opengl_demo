@@ -27,16 +27,26 @@ is open — never a changelog.
     PASSED, missing-file path exits 1. Gotcha found: SDL3's
     `SDL_GetBasePath()` returns SDL's internal cache — never `SDL_free()`
     it (verified against SDL_filesystem.c in the pinned 3.4.22 source).
-  - [ ] **Slice 2 — lighting.** Vertex layout grows normals (decide:
-    extend to pos+normal+colour, or per-shader layouts); new lit shader
-    (directional + ambient, uniform light direction/colour) as files from
-    slice 1; GUI toggles lighting on/off. Mesh tables gain normals.
-  - [ ] **Slice 3 — textures + materials.** Pin stb_image in
-    `cmake/deps.cmake` + `scripts/update_deps.py`; UVs in the vertex
-    data; `Material` (base colour, optional texture); textured shader +
-    texture upload/caching in Renderer; one sample texture shipped in
-    `assets/textures/` (copied next to the binary by CMake); selftest
-    covers texture load failure path.
+  - [x] **Slice 2 — lighting.** Landed in `1cc2df6`: vertex layout grew
+    normals (pos+normal+colour, 36 B/vertex, attribute locations 0/1/2;
+    unlit shaders ignore the normal attribute); `lit` shader (per-fragment
+    Lambert, directional + ambient, uniforms per draw); `Camera::
+    model_view()` exposes the matrix normals are transformed by (no scale
+    in the model transform, so no inverse-transpose); GUI lighting
+    controls in the Colour window + "Lit shader" button; selftest covers
+    the lit path. Bonus fix: the old vertex tables had inconsistent
+    winding (triangle clockwise = back-facing; cube "front" wound along
+    -x) — invisible with culling off, fatal for lighting; tables
+    regenerated with verified CCW winding + per-face normals.
+  - [ ] **Slice 3 — textures + materials (procedural, no new deps).**
+    Decision 2026-12-05: no image-file loading in this phase — no image
+    library ships versioned releases (stb/lodepng have no tags), so the
+    pinned-tarball policy cannot cover them; file loading is a later
+    explicit decision (ROADMAP.md notes the deferral). Scope: UVs in the
+    vertex data; `Material` (base colour + optional texture); textured
+    shader; Renderer texture upload + caching; a procedurally generated
+    sample texture (checkerboard) uploaded as a GL texture; GUI toggle
+    texture on/off; selftest covers the textured path.
 
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 
@@ -49,6 +59,14 @@ is open — never a changelog.
   not possible without driver-specific extensions — accepted, not a bug.
 
 ## Roadmap-adjacent (tracked in ROADMAP.md, listed here for review context)
+
+- **Image-file texture loading deferred out of Phase 2** (decision
+  2026-12-05): Phase 2's texture slice is procedural only. No image
+  library fits the pinned-tarball dependency policy (stb and lodepng
+  ship neither tags nor releases); if real file loading is ever wanted,
+  the candidates are stb pinned by commit SHA (update_deps.py would gain
+  a "commit" kind) or a hand-rolled PNG loader — each a new explicit
+  decision, not an oversight.
 
 - **ImGuiHandler still reaches `Renderer`/`Platform` directly** (shader
   selection, swap-interval readout, GL version strings). Phase 1 kept the
