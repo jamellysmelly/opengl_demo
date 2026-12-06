@@ -248,8 +248,11 @@ void Engine::advance_simulation() {
 void Engine::update(float dt) {
     // The fixed simulation step: the game reads the already-sampled input
     // and mutates the scene (movement, pickups, win state) and plays its
-    // sounds. See game.hh.
-    this->game.update(this->scene, this->input, this->audio, dt);
+    // sounds. The camera's yaw is passed in so the movement actions are
+    // interpreted relative to where the camera looks (see game.hh). See
+    // game.hh.
+    this->game.update(this->scene, this->input, this->audio, dt,
+                      this->camera.yaw);
 }
 
 void Engine::update_camera_from_mouse() {

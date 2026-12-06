@@ -33,7 +33,8 @@ void Game::start(Scene &scene) {
     player.body.dynamic = true;
 }
 
-void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
+void Game::update(Scene &scene, const Input &input, Audio &audio, float dt,
+                  float camera_yaw) {
     // The snapshot pairs every entity's current translation as "previous",
     // so the render's interpolation blends the last two simulated states.
     scene.snapshot_previous();
@@ -57,8 +58,25 @@ void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
     // direction scaled by speed and dt) and a jump request; the physics
     // step decides where the entity actually ends up (gravity, ground,
     // walls — see physics.hh).
+    //
+    // The move is camera-relative: the input's direction (W = -Z, into the
+    // screen — see Input::move_direction) is rotated by the *negative*
+    // camera yaw so "forward" is always where the camera looks, not a fixed
+    // scene axis. The camera's model-view rotates the world by Ry(yaw)
+    // (camera.cc), so the view's horizontal forward is Ry(-yaw) applied to
+    // (0,0,-1) — the same convention the first-person facing uses
+    // (rotation_y = -yaw), and the walk-into-the-screen check confirms the
+    // sign numerically (Ry(-yaw)·W lands on the view's forward, dot 1.0;
+    // the opposite sign gives 0.17 at yaw 0.7).
     Entity &player = scene.get(0);
-    glm::vec3 move = input.move_direction() * player_speed * dt;
+    glm::vec3 direction = input.move_direction();
+    if (glm::length(direction) > 0.0f) {
+        glm::mat4 yaw_rotation =
+            glm::rotate(glm::mat4(1.0f), -camera_yaw,
+                        glm::vec3(0.0f, 1.0f, 0.0f));
+        direction = glm::vec3(yaw_rotation * glm::vec4(direction, 0.0f));
+    }
+    glm::vec3 move = direction * player_speed * dt;
     physics_step(player, this->world_, move, input.down(InputAction::Jump),
                  jump_speed, dt);
 

@@ -225,7 +225,7 @@ static int run_selftest() {
             demo->scene.get(Game::first_collectible_index).translation;
         Input parked_input{}; // nothing held: movement is zero, pickup still applies
         demo->game.update(demo->scene, parked_input, demo->audio,
-                          fixed_timestep_s);
+                          fixed_timestep_s, 0.0f);
         if (demo->game.collected() != 1 ||
             demo->scene.size() !=
                 Game::first_collectible_index + Game::collectible_count - 1) {
@@ -240,7 +240,7 @@ static int run_selftest() {
             demo->scene.get(0).translation =
                 demo->scene.get(Game::first_collectible_index).translation;
             demo->game.update(demo->scene, parked_input, demo->audio,
-                              fixed_timestep_s);
+                              fixed_timestep_s, 0.0f);
         }
         if (!demo->game.won() ||
             demo->scene.size() != Game::first_collectible_index) {

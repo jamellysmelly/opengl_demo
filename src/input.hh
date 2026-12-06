@@ -29,8 +29,10 @@
 // recorded in TODO.md, not an oversight.
 
 // The named actions the game understands. Movement covers the XZ plane:
-// the demo's level is viewed from above the horizon, so "forward" is -Z
-// (into the screen, the direction the camera looks).
+// the actions map to a direction in the *camera's* frame (W = forward,
+// where the camera looks) — the Game rotates the direction by the camera's
+// yaw before moving the player (see game.cc), so "forward" is always where
+// the view points, not a fixed scene axis.
 enum class InputAction {
     MoveForward,
     MoveBack,
@@ -64,8 +66,10 @@ class Input {
     // A direction vector for the four movement actions, normalized: (0,0,0)
     // when nothing (or diagonally opposing keys) is held, unit length for
     // one direction, ~0.707 for a diagonal. The Y component is always 0 —
-    // the game moves on the XZ plane. The Game multiplies this by its speed
-    // and the fixed timestep.
+    // the game moves on the XZ plane. The vector is in the *camera's* frame
+    // (forward = -Z, the view's direction); the Game rotates it by the
+    // camera's yaw before moving the player (see game.cc). The Game
+    // multiplies the result by its speed and the fixed timestep.
     glm::vec3 move_direction() const;
 
   private:

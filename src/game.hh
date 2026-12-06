@@ -83,7 +83,11 @@ class Game {
 
     // One fixed update step: reads the input (movement, jump, restart),
     // steps the player's physics, checks for pickups, and updates the win
-    // state. `dt` is the fixed timestep in seconds. The scene's
+    // state. `dt` is the fixed timestep in seconds. `camera_yaw` is the
+    // camera's view yaw (radians): the movement actions are interpreted
+    // relative to it, so "forward" is always where the camera looks rather
+    // than a fixed scene axis (the Engine passes it in each frame; the Game
+    // stays pure logic and never learns what a Camera is). The scene's
     // previous-translation snapshot is taken here (start of the step), so
     // the render can blend towards the post-update positions. Collected
     // collectibles are *removed* from the scene (Scene::remove), so the
@@ -92,7 +96,8 @@ class Game {
     // through the given Audio (pickup per collectible, win on the last
     // one); the Audio is a parameter, not a member, keeping the Game pure
     // logic (same shape as the Scene and Input parameters).
-    void update(Scene &scene, const Input &input, Audio &audio, float dt);
+    void update(Scene &scene, const Input &input, Audio &audio, float dt,
+                float camera_yaw);
 
     // The collectibles collected so far (the GUI's readout).
     int collected() const { return this->collected_; }

@@ -66,11 +66,11 @@ bool Input::pressed(InputAction action) const {
 }
 
 glm::vec3 Input::move_direction() const {
-    // Forward is -Z (into the screen, away from the camera at its default
-    // position), right is +X — the same frame the level is authored in.
-    // Opposing keys cancel (holding W and S together moves nowhere), and
-    // the result is normalized so a diagonal is not faster than a single
-    // direction.
+    // Forward is -Z (the view's direction), right is +X — the camera's
+    // frame; the Game rotates this by the camera's yaw so "forward" is
+    // always where the camera looks (see game.cc). Opposing keys cancel
+    // (holding W and S together moves nowhere), and the result is
+    // normalized so a diagonal is not faster than a single direction.
     glm::vec3 direction(0.0f);
     if (this->down(InputAction::MoveForward)) {
         direction.z -= 1.0f;
