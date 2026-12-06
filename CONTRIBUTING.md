@@ -36,6 +36,17 @@ the comments are part of the product, not an afterthought. The bar:
   comment shows where it comes from (24 bytes = 6 floats × 4).
 * **Stale comments are a bug**: if the code changes and a comment no longer
   matches, update or delete the comment in the same change.
+* **Grammar and readability are part of the bar**: a comment is prose meant
+  to be read — write it in complete, correct sentences, and prefer the
+  shortest phrasing that carries the meaning. Re-read anything you write
+  before committing it.
+* **No bloat or wordsalad**: every comment earns its lines. Cut restatements
+  of the code, tangents, and second chances at the same point. Historical
+  justifications ("the old code did X", "this used to crash") belong in the
+  commit message, not in the comment — the comment states the current
+  contract and, at most, the one *why* a reader needs. When a comment grows
+  past a few lines, ask whether it is explaining the code or rationalising
+  it.
 
 ## Build before you submit
 Make sure your change builds cleanly and the self test passes:
