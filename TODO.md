@@ -9,6 +9,12 @@ sub-steps) while it is being worked; when it is finished it is *removed*
 from this file (its history stays in `git log`). The file holds only what
 is open — never a changelog.
 
+## In focus
+
+_(Nothing in progress — the list is empty by definition; if this section
+ever holds more than one topic, one of them should be finished or
+parked.)_
+
 ## Next up
 
 - **Phase 2 — assets + lighting** (the next ROADMAP.md milestone; start
