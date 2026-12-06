@@ -1,9 +1,9 @@
 # A cross platform OpenGL demo.
 
 ## Description:
-* Opens a window with an OpenGL rendering context, presents a 3D rendered
-polygon, and provides a GUI to manipulate the colours, camera, shaders
-and more.
+* Opens a window with an OpenGL rendering context, presents a small scene
+  of 3D entities, and provides a GUI to manipulate the colours, camera,
+  shaders and more.
 
 ## Goals:
 * A proof of concept of an OpenGL program using modern tools/features.
@@ -16,7 +16,10 @@ and more.
 * SDL3 for windowing, input and the OpenGL context (X11 + Wayland).
 * Dear ImGui for the on-screen GUI (keyboard navigable; gamepad navigation
   is provided by ImGui's SDL3 backend).
-* Render a triangle, square or cube with per-vertex or solid colour.
+* A scene of entities (transform + mesh + material), drawn with a flat
+  entity list — no scene graph.
+* Render a triangle, square or cube with per-vertex, solid, lit or
+  textured shading.
 * Rotating camera with adjustable axis, angle and position.
 * Frame limiting: vsync (default) or a software FPS cap.
 * Fullscreen toggle (F11), close confirmation popup (ESC).

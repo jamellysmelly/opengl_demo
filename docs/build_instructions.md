@@ -188,9 +188,9 @@ argument or a runtime failure (the reason is printed to stderr).
 
 ## Self test
 
-A short smoke test boots the engine, renders a few frames across every
-polygon, shader and camera axis combination, checks for GL errors, and shuts
-down cleanly:
+A short smoke test boots the engine, checks the scene level is well-formed,
+renders a few frames across every mesh, shader and camera axis combination,
+checks for GL errors, and shuts down cleanly:
 
 ```sh
 ./build/demo --selftest

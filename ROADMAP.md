@@ -70,12 +70,26 @@ inconsistent winding in the old vertex tables), procedural textures +
 materials (`3d482eb`). Selftest covers every polygon/shader/axis
 combination; zero warnings throughout.
 
-### Phase 3 — Scene + entities
+### Phase 3 — Scene + entities  ✓ done (`939cbe0`)
 
 Flat entity list (transform + mesh + material); no scene graph initially
 (parent-transform math is the top readability killer in toy engines). A
 hardcoded level first, then optionally a tiny data file. Decouple the tools
 layer (ImGui) from the game/scene state.
+
+Result (2026-12-06, `939cbe0`): all criteria met. The Scene is a flat
+`std::vector<Entity>` (one entity per polygon type in the hardcoded level);
+`Renderer::draw_scene()` composes each entity's MVP from the camera and the
+entity transform, and the lit shader moved to an explicit normal matrix
+(inverse-transpose) so per-entity scale stays correct. The Polygon class is
+gone — polygon.hh is the mesh table only, and Material/selection live with
+the entities. The tools layer's SceneView carries the Scene (the GUI's
+Scene window selects an entity and edits its transform); the decoupling
+Phase 1 deferred is subsumed. Camera keeps its rotation (the demo's
+rotating-camera behaviour), re-framed for the wider level. Deferred on
+purpose (recorded in TODO.md): per-entity shaders, data-file levels,
+dynamic entities, scene graph. Selftest gained a scene check; zero warnings
+throughout; `--selftest` PASSED on the owner's hardware.
 
 ### Phase 4 — Game loop + input + the proving game
 
