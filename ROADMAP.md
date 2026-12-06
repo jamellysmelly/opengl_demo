@@ -112,9 +112,24 @@ carries the previous/current pair; the blend is draw-time only).
 Selftest drives the simulation directly (scripted movement, pickup,
 win) with no input or GL dependency. Zero warnings throughout.
 
-### Phase 5 — Audio
+### Phase 5 — Audio  ✓ done (PoC)
 
 SDL3 audio (already a pinned dependency): WAV loading, simple sfx.
+
+Result (2026-12-06, `7a4e541`): the PoC shipped as planned — two
+generated WAVs (`assets/sounds/`, mono 16-bit, loaded with SDL3's
+built-in `SDL_LoadWAV()`, so **no new dependency**), played through one
+`SDL_AudioStream` on the default playback device
+(`SDL_OpenAudioDeviceStream`). `src/audio.{hh,cc}` follows the Input/Game
+layering (no GL/Engine knowledge); `init()` degrades gracefully (no
+device → warning + silent `play()`, so the demo and selftest run
+everywhere). The Game plays a pickup blip per collectible and a win
+arpeggio on the win transition; the GUI's Game window carries the audio
+status, a test button per sound, and a master volume slider (PCM scaled
+at playback time). Sound files resolve next to the executable first, then
+the CMake-baked source dir — the shaders.cc pattern. Selftest passes the
+real Audio through its scripted-sim check (no-op on silent machines).
+Deferred: music/looping channels, per-sound volume, hot-reload.
 
 ### Phase 6 — Optional ceiling raisers (each its own decision)
 

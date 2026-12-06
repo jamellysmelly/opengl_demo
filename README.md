@@ -23,6 +23,8 @@
   with named keyboard actions.
 * The proving game: move the player cube, collect every golden square,
   press R to restart.
+* Sound effects (WAV, via SDL3's built-in loader — no extra dependency):
+  a pickup blip and a win arpeggio, with a GUI volume slider.
 * Render a triangle, square or cube with per-vertex, solid, lit or
   textured shading.
 * Rotating camera with adjustable axis, angle and position.

@@ -27,6 +27,12 @@ parked.)_
 
 ## Roadmap-adjacent (tracked in ROADMAP.md, listed here for review context)
 
+- **Audio PoC scope (decision 2026-12-06):** Phase 5 shipped as a PoC —
+  two sfx, one stream, master volume. Deliberately *not* here: music or
+  looping channels (the stream API supports them; the toy engine does not
+  need them yet), per-sound volume, and audio hot-reload. If any of these
+  is ever wanted, `Audio` is the seam — nothing else changes shape.
+
 - **Gamepad input deferred out of Phase 4** (decision 2026-12-06): the
   input layer is keyboard-only (named actions from polled SDL3 keyboard
   state). Not a dependency issue — SDL3 gamepad support is already in the
