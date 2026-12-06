@@ -57,16 +57,23 @@ is open — never a changelog.
   on `WantCaptureMouse`, `pointer_lock_held_`; plus `Input::pressed()` —
   the press-edge query discrete actions need, because `down()` stays true
   for the whole hold and a held F1/F5 would repeat every frame; F1 and F5
-  now use it). **Remaining:** (a) the FPS path is **not yet eyeballed** —
-  this environment has no display; on the owner's hardware run the demo,
-  press F1, verify mouse-look + pointer lock + ImGui stays clickable (the
-  trickiest bit), check WASD walks towards the screen's centre, and wheel
-  zoom pulls back behind the player; (b) slice 5 docs: README controls
-  done this session, TODO cleanup + AGENTS.md history when the eyeball
-  check passes. **Verified convention (throwaway glm check, 2026-12-06):**
+  now use it) and the eye-placement fix (`2f380ca` — the first draft put
+  the eye *below the floor* staring at the player's back: the orbit
+  expression places the eye at `R^-1*((0,0,distance) - target)`, so the
+  fix solves for the target instead — `target = (0,0,distance) - R*eye`,
+  eye at the head + lift, pulled back by `distance - distance_min`;
+  distance_min = eye at the head, larger = chase view). **Remaining:**
+  the owner's *interactive* check — run the demo, press F1, move the
+  mouse (pointer lock + mouse-look), click a GUI window (ImGui must stay
+  clickable — the lock releases on `WantCaptureMouse`), walk WASD, wheel
+  out to the chase view. Everything verifiable headlessly has been
+  (framebuffer probe: first-person + chase views render correctly, facing
+  dot 1.0, toggle hand-off state correct; lock probe: SDL relative mode
+  engages). **Verified convention (throwaway glm check, 2026-12-06):**
   the player must face `rotation_y = -camera.yaw` to match the view
-  direction (dot 1.0; the opposite sign gives 0.17) — engine.cc carries
-  the corrected sign; don't "simplify" it back.
+  direction (dot 1.0; the opposite sign gives 0.36) — engine.cc carries
+  the corrected sign; don't "simplify" it back. When the interactive
+  check passes: remove this entry (feature done), update AGENTS.md.
 
 - **REGRESSION NOTE (fixed `476a4d5`, kept here as a lesson):** the
   camera reshape committed a model-view sign error
