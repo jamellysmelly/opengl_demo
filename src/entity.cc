@@ -145,18 +145,23 @@ void Scene::build_game_level() {
     player.solid_colour = glm::vec4(0.2f, 0.6f, 1.0f, 1.0f);
     this->add(player);
 
-    // A ring of collectibles at a radius of 3 units: small squares in a
-    // warm gold (the solid-colour shader's path), spread evenly so every
-    // direction has a target. The Game removes them on pickup.
+    // A ring of collectibles at a radius of 3 units: small gold cubes in a
+    // ring, spread evenly so every direction has a target. Cubes (not flat
+    // quads) so they read from every camera angle — the Game spins them
+    // (see game.hh), and a flat quad would go edge-on and vanish at 90°.
+    // The Game removes them on pickup.
     constexpr int collectible_count = 6;
     for (int i = 0; i < collectible_count; ++i) {
         float angle =
             glm::two_pi<float>() * static_cast<float>(i) /
             static_cast<float>(collectible_count);
         Entity collectible;
-        collectible.mesh = &mesh_data_square;
+        collectible.mesh = &mesh_data_cube;
         collectible.translation =
             glm::vec3(3.0f * std::cos(angle), 0.0f, 3.0f * std::sin(angle));
+        // A per-collectible starting yaw so the ring does not all begin
+        // aligned (the Game advances it every step).
+        collectible.rotation_y = angle;
         collectible.scale = 0.4f;
         collectible.solid_colour = glm::vec4(1.0f, 0.8f, 0.2f, 1.0f);
         this->add(collectible);

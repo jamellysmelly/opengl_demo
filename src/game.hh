@@ -56,6 +56,13 @@ class Game {
     // feel is unchanged.
     static constexpr float pickup_radius = 0.5f;
 
+    // The collectibles' spin speed about their Y axis, in radians per
+    // second (the fixed timestep scales it). A slow, steady turn so each
+    // cube catches the light from every angle as the camera orbits — the
+    // point of spinning them is that they never go edge-on and disappear
+    // (see Scene::build_game_level()).
+    static constexpr float collectible_spin_speed = 1.5f;
+
     // Number of collectibles in the game level (must match
     // Scene::build_game_level()).
     static constexpr int collectible_count = 6;

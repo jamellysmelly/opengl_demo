@@ -11,18 +11,9 @@ is open — never a changelog.
 
 ## In focus
 
-- **Game features (decided 2026-12-06, four commits, in this order):**
-  small game-feel additions on top of the proving game. Design decisions
-  settled with the owner; to be executed and removed from this file as each
-  lands (lifecycle rule).
-  - **Rotating collectibles** — the collectibles spin about Y so they read
-    from every angle (today they are flat `mesh_data_square` quads that go
-    edge-on at 90°). Pure logic in `Game::update()` (advance `rotation_y`),
-    matching how the player moves; no interpolation (60 Hz spin is smooth,
-    and rotation is deliberately not interpolated — see entity.hh). Open
-    sub-decision: keep flat squares (they edge-on) or switch collectibles to
-    cubes (read from every angle; cube mesh already exists) — owner leans
-    cubes.
+- **Game features (decided 2026-12-06):** small game-feel additions on top
+  of the proving game. Design decisions settled with the owner; executed and
+  removed from this file as each lands (lifecycle rule).
   - **Textured grid floor** — a large quad at y≈0 so the player is not
     floating in space. A new `Plane` mesh in polygon.hh's table + a
     procedural grid texture in texture.hh (a variation on the checkerboard

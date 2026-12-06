@@ -62,6 +62,18 @@ void Game::update(Scene &scene, const Input &input, Audio &audio, float dt) {
     physics_step(player, this->world_, move, input.down(InputAction::Jump),
                  jump_speed, dt);
 
+    // Spin the collectibles about their Y axis so they catch the light from
+    // every angle as the camera orbits (a flat quad would go edge-on and
+    // vanish — see Scene::build_game_level()). Pure presentation: the spin
+    // does not affect the sphere pickup test, which is rotation-independent.
+    // Done here, in the simulation, alongside the player's motion; the
+    // rotation is deliberately not interpolated (entity.hh), and a 60 Hz
+    // spin is smooth without it.
+    for (size_t i = 1; i < scene.size(); ++i) {
+        Entity &collectible = scene.get(i);
+        collectible.rotation_y += collectible_spin_speed * dt;
+    }
+
     // Pickup: a collectible whose sphere overlaps the player's is
     // collected and *removed* from the scene (erase shifts the tail down,
     // so the scan below re-checks the same index after a removal — the
