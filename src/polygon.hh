@@ -22,7 +22,7 @@
 // The mesh table: the static vertex data for each supported polygon type,
 // the current selection, and the solid colour. The GL objects that draw it
 // (VAO/VBO) and the draw call itself live in Renderer; Polygon is pure data
-// + selection, with no GL or Engine knowledge. See ROADMAP.md.
+// + selection, with no GL or Engine knowledge.
 
 // The supported polygon types.
 enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };

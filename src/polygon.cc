@@ -17,8 +17,7 @@
 
 // Polygon's implementation: the mesh table lookup and the random colour.
 // The static vertex tables and the class contract are in polygon.hh; the GL
-// draw call lives in Renderer (the layering split is described in
-// ROADMAP.md).
+// draw call lives in Renderer.
 
 #include "polygon.hh"
 

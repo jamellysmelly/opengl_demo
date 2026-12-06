@@ -45,10 +45,8 @@ jobs:
       #
       # SDL3 hard-fails the build on Linux for every X11 extension that is
       # enabled (most are on by default) but whose package is missing. The
-      # set below covers each of those: X11, Xext (also provides the
-      # Xdbe/sync/shape headers), Xcursor, Xi (XInput2), Xfixes, Xrandr,
-      # Xss (screensaver). XTest is disabled in CMakeLists.txt, so libxtst-dev
-      # is not needed.
+      # set below covers each of those. XTest is disabled in CMakeLists.txt,
+      # so libxtst-dev is not needed.
       - name: Install GL and video-driver dependencies
         run: |
           sudo apt-get update
@@ -65,8 +63,7 @@ jobs:
         run: cmake --build build -j
 
   # Windows and macOS are not tested targets (like the Linux job above, CI
-  # only builds them): guards so the MSVC/Clang code paths keep building and
-  # any breakage surfaces before someone actually needs to build there.
+  # only builds them): guards so the MSVC/Clang code paths keep building.
   compile-only:
     strategy:
       fail-fast: false

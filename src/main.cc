@@ -109,10 +109,9 @@ static std::string platform_id() {
 // actually got built (it follows scripts/update_deps.py automatically).
 static void print_version() {
     std::cout << demo_version << std::endl;
-    // The build date, xmrig-style, formatted rather than raw __DATE__
-    // ("Dec  5 2026" has a double space before single-digit days). If a
-    // compiler ever emits a date this parser cannot read, fall back to the
-    // raw string rather than printing a bogus zeroed date.
+    // Format the build date cleanly (raw __DATE__ has a double space before
+    // single-digit days). If the format is unrecognised, fall back to the raw
+    // string rather than printing a zeroed date.
     std::tm build_time{};
     std::istringstream date_stream(__DATE__);
     date_stream >> std::get_time(&build_time, "%b %d %Y");
@@ -124,22 +123,13 @@ static void print_version() {
               << ", " << DEMO_BUILD_TYPE << ") on " << platform_id()
               << " built " << (build_date[0] != '\0' ? build_date : __DATE__)
               << std::endl;
-    // The glibc version this binary was built against (baked in by CMake)
-    // is the minimum its target machine must have: a binary runs only on
-    // glibc >= its build host. Show the running machine's glibc next to
-    // it, but only when the two differ (the common case is identical, and
-    // repeating it would just be noise).
-    //
-    // Two conditions gate this line. __GLIBC__ because the header and
-    // gnu_get_libc_version() only exist on glibc systems (Windows/macOS
-    // link the MSVC runtime / libSystem instead). And a non-empty
-    // DEMO_GLIBC_VERSION because CMake only *runs* its probe on hosts that
-    // can execute the probe binary — cross-compiling or a noexec build
-    // directory can stop that — and an empty string means "version
-    // unknown", so the line is skipped rather than printed blank.
-    // (The check is runtime, not #if: the preprocessor cannot index a
-    // string literal, so a compile-time test of the macro's first char is
-    // not expressible.)
+    // The glibc version the binary was built against is its minimum (a
+    // binary runs only on glibc >= its build host). Show the running
+    // machine's glibc only when it differs — the common case is identical.
+    // Two gates: __GLIBC__ (Windows/macOS have no glibc) and a non-empty
+    // DEMO_GLIBC_VERSION (CMake only *runs* its probe where the probe binary
+    // can execute; empty means "unknown", so skip). The check is runtime,
+    // not #if: the preprocessor cannot index a string literal.
 #if defined(__GLIBC__)
     if (DEMO_GLIBC_VERSION[0] != '\0') {
         const char *running = gnu_get_libc_version();
@@ -161,28 +151,26 @@ static void print_version() {
               << " or newer accepted)" << std::endl;
 }
 
-// Renders one full frame (scene + GUI) for the current engine state, in the
-// fixed order the frame must happen: input, state, 3D scene, GUI, present,
-// frame limit. All the ordering logic lives in Engine::render_one_frame();
-// this wrapper exists so the self test and the main loop share exactly one
-// frame path.
+// Renders one full frame (scene + GUI) in the fixed order: input, state, 3D
+// scene, GUI, present, frame limit. All the ordering logic lives in
+// Engine::render_one_frame(); this wrapper exists so the self test and the
+// main loop share exactly one frame path.
 static void render_one_frame(Engine *demo) { demo->render_one_frame(); }
 
-// A short headless-ish self test that exercises the code paths most likely to
+// A headless-ish self test that exercises the code paths most likely to
 // crash (engine construction, GL context, shader compile, ImGui init, and a
 // few real render frames across every polygon/shader/camera combination).
 // Returns 0 on success, non-zero on the first failure. CI cannot run it (the
-// headless runners have no GL 4.6 context — see the file header), so it runs
-// on real hardware: before submitting a change, and first thing if the demo
-// crashes. It exists to catch the original segmentation fault before a human
-// has to.
+// headless runners have no GL context — see the file header), so it runs on
+// real hardware: before submitting a change, and first thing if the demo
+// crashes.
 static int run_selftest() {
     std::cout << "[selftest] starting...\n";
 
-    // 1. Constructing the Engine is the main historical crash vector: it
-    //    initializes SDL, creates the window + GL context, loads GLAD,
-    //    compiles the shaders, and initializes ImGui. If this throws or
-    //    crashes, the demo never ran.
+    // 1. Constructing the Engine is the main crash vector: it initializes
+    //    SDL, creates the window + GL context, loads GLAD, compiles the
+    //    shaders, and initializes ImGui. If this throws or crashes, the demo
+    //    never ran.
     auto demo = std::make_unique<Engine>();
     std::cout << "[selftest] engine constructed. GL: "
               << demo->platform.opengl_version << " on "
@@ -306,9 +294,8 @@ int main(int argc, char **argv) {
     // run the demo — note this also means they print no banner, which is
     // deliberate: the banner is for a run, not for a query); --selftest is
     // remembered for after the banner. Flags are processed in order and the
-    // first one that exits wins (--selftest --version prints the version);
-    // unknown arguments are reported rather than silently ignored, so a typo
-    // in a flag does not look like a no-op run.
+    // first one that exits wins; unknown arguments are reported rather than
+    // silently ignored.
     bool selftest = false;
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];

@@ -20,7 +20,7 @@
 // runs once per frame (see Engine::render_one_frame()). The handler talks to
 // the Platform and Renderer it was initialized against, and mutates the
 // SceneView objects (Polygon, Camera) passed in per frame — it never
-// touches the Engine itself (see ROADMAP.md for the layering plan).
+// touches the Engine itself.
 
 #include "imgui_handler.hh"
 
@@ -34,12 +34,11 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     // built-in dark theme.
     //
     // IMGUI_CHECKVERSION() verifies the compiled imgui library matches the
-    // headers (version string and struct layouts). The macro's internal
-    // IM_ASSERT is a no-op in Release builds, but the underlying function
-    // still returns false on mismatch, so the return value is checked here:
-    // a mismatch means undefined behaviour (mixed struct layouts across
-    // translation units), which is worth a hard failure rather than a
-    // silent corrupt-GUI run.
+    // headers (version string and struct layouts). Its internal IM_ASSERT is
+    // a no-op in Release builds, but the underlying function still returns
+    // false on mismatch, so the return value is checked here: a mismatch
+    // means undefined behaviour (mixed struct layouts across translation
+    // units), worth a hard failure rather than a silent corrupt-GUI run.
     if (!IMGUI_CHECKVERSION()) {
         throw std::runtime_error(
             "ImGui version/ABI mismatch: the compiled Dear ImGui library "
@@ -53,7 +52,7 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     // into the source tree). Disabling it here means ImGui never writes
     // one — which also covers the destructor case, since ImGui's
     // shutdown-time save checks this same pointer.
-    this->disable_settings_file();
+    ImGui::GetIO().IniFilename = nullptr;
 
     // Initialize the SDL3 platform backend and the OpenGL3 renderer backend
     // against the Platform's window/context. The GL function pointers come
@@ -84,10 +83,6 @@ void ImGuiHandler::init(Platform *platform, Renderer *renderer) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
     this->initialized = true;
-}
-
-void ImGuiHandler::disable_settings_file() {
-    ImGui::GetIO().IniFilename = nullptr;
 }
 
 void ImGuiHandler::shutdown() {

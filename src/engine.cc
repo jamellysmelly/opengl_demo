@@ -15,13 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The orchestrator: owns the Platform (window/context), the Renderer (GL
-// resources), and the scene/tools objects (Camera, Polygon, ImGuiHandler),
-// and drives the frame loop by wiring them together. It no longer does GL
-// or SDL work itself — that lives in Platform and Renderer (see ROADMAP.md
-// for the layering plan). Constructing an Engine is still the most
-// crash-prone part of the program (SDL + GL + shader compile + ImGui init),
-// which is why the self test constructs one first.
+// The orchestrator's implementation. The class contract and member
+// ownership are documented in engine.hh; this file covers the frame loop
+// ordering, the frame-limit policy, and the teardown order.
 
 #include "engine.hh"
 
@@ -54,9 +50,6 @@ Engine::Engine() {
 }
 
 Engine::~Engine() {
-    // (No "Quitting..." message here: ~Platform() prints it — one shutdown
-    // line, from the layer that actually tears SDL down.)
-
     // Tear down the GUI *before* the GL context goes away: ImGui releases
     // its font texture, which requires a live GL context. The explicit
     // shutdown() here makes the order obvious rather than relying on member
@@ -66,7 +59,7 @@ Engine::~Engine() {
     // After this body runs, the members are destroyed in reverse
     // declaration order (see engine.hh): imgui_handler, polygon, camera,
     // renderer, platform. So the Renderer's ~Renderer() deletes its VAO/VBO
-    // (and its shader programs delete their GL programs) while the Platform
+    // (and the shader programs delete their GL programs) while the Platform
     // still owns a live GL context — and only then does ~Platform() destroy
     // the context, the window, and SDL. Nothing GL-related may be added to
     // ~Engine() after the imgui_handler.shutdown() call without checking
@@ -77,39 +70,32 @@ void Engine::apply_frame_limit() {
     bool want_vsync = this->imgui_handler.use_vsync;
 
     // Compare the wanted state against what the driver actually reports,
-    // every call. There is deliberately no cached "what we last applied"
-    // state: a cache can desync from the driver (a failed SetSwapInterval,
-    // or a change made out of band by the compositor or another tool) and
-    // then never retry, leaving the demo stuck in the wrong mode for the
-    // rest of the run. The driver query is cheap, and querying it means a
-    // transient failure recovers on the next frame instead of latching.
+    // every call: a cached "what we last applied" state can desync from the
+    // driver (a failed SetSwapInterval, or a change made out of band) and
+    // then never retry. The query is cheap, and querying means a transient
+    // failure recovers on the next frame.
     //
-    // A query that fails reports -1 (unknown). That is treated as "not
-    // vsync": if vsync is wanted, a SetSwapInterval is attempted (and a
-    // failure sets frame_limit_set_failed_, which the GUI reports); if
-    // uncapped is wanted, the unknown state already matches and nothing is
-    // done.
+    // A failed query reports -1 (unknown), treated as "not vsync": with
+    // vsync wanted a SetSwapInterval is attempted (a failure sets
+    // frame_limit_set_failed, which the GUI reports); with uncapped wanted,
+    // -1 already matches and nothing is done.
     //
-    // Known limitation: some drivers report an *adaptive* swap interval
-    // (also -1, meaning "follow the display's refresh") rather than failing
-    // the query. On such a driver the comparison below reads "not vsync"
-    // every frame, so with vsync wanted the demo re-issues SetSwapInterval(1)
-    // every frame — harmless (the call succeeds and the state converges) but
-    // noisy in the log if the driver rejects it. Distinguishing "query
-    // failed" from "adaptive" is not possible through SDL's API, so this is
-    // accepted rather than worked around.
+    // Known limitation: some drivers report an *adaptive* interval (also
+    // -1, "follow the display's refresh") rather than failing the query, so
+    // with vsync wanted the demo re-issues SetSwapInterval(1) every frame —
+    // harmless (the call succeeds and the state converges). SDL's API cannot
+    // distinguish the two cases, so this is accepted.
     int32_t current = this->platform.query_swap_interval();
     if (want_vsync == (current == 1)) {
         // Already in the wanted state. Clear the failure flag too: it only
-        // describes the *last* attempt, and the driver state now matches
-        // the request, so any warning from an earlier failed attempt is
-        // stale.
+        // describes the *last* attempt, and the driver now matches the
+        // request, so any earlier warning is stale.
         this->imgui_handler.frame_limit_set_failed = false;
         return;
     }
     if (!this->platform.set_swap_interval(want_vsync ? 1 : 0)) {
         // Include the driver's reason: a bare "could not set" leaves the
-        // user with nothing to diagnose from.
+        // user nothing to diagnose from.
         std::cerr << "Warning: could not set swap interval to "
                   << (want_vsync ? 1 : 0) << ": "
                   << this->platform.last_swap_interval_error() << "\n";
@@ -157,15 +143,14 @@ void Engine::render_one_frame() {
 }
 
 void Engine::end_frame() {
-    // Software frame limiting: if vsync is off, sleep until the per-frame
+    // Software frame limiting: with vsync off, sleep until the per-frame
     // budget is reached. With vsync on, the GPU paces us and we skip the
     // sleep entirely.
     //
-    // Note the budget is measured *after* the swap, so the achieved frame
-    // rate is 1 / (budget + frame render time) — the GUI's FPS reading will
-    // sit slightly below max_fps. That is inherent to sleeping after the
-    // present rather than before it; moving the sleep earlier would need a
-    // timestamp of the previous frame's end.
+    // The budget is measured *after* the swap, so the achieved frame rate is
+    // 1 / (budget + frame render time) — the GUI's FPS reading sits slightly
+    // below max_fps. Inherent to sleeping after the present; moving the
+    // sleep earlier would need a timestamp of the previous frame's end.
     double budget = this->imgui_handler.frame_time_budget();
     if (budget > 0.0) {
         std::chrono::steady_clock::time_point start =
@@ -176,12 +161,11 @@ void Engine::end_frame() {
                 std::chrono::duration<double>(budget));
 
         // Sleep all but the last ~1 ms of the budget, then spin. Pure
-        // spinning burns a full core at low FPS caps and turns every
-        // schedule quantum into a syscall storm at high ones; pure sleeping
-        // overshoots by a scheduler tick (several ms) and caps the rate far
-        // below max_fps. The hybrid gets the accuracy of spinning with the
-        // CPU cost of sleeping. The spin tail is deliberately short enough
-        // that a scheduler tick cannot overshoot it by much.
+        // spinning burns a core at low FPS caps; pure sleeping overshoots by
+        // a scheduler tick (several ms) and caps the rate far below max_fps.
+        // The hybrid gets the accuracy of spinning with the CPU cost of
+        // sleeping. The spin tail is short enough that a scheduler tick
+        // cannot overshoot it by much.
         constexpr double spin_tail_s = 0.001;
         if (budget > spin_tail_s) {
             std::this_thread::sleep_for(

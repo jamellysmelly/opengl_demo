@@ -2,15 +2,14 @@
 
 ## Description:
 * Opens a window with an OpenGL rendering context, presents a 3D rendered
-polygon, and provides a GUI to manipulate the colours, perspective, shaders
+polygon, and provides a GUI to manipulate the colours, camera, shaders
 and more.
 
 ## Goals:
-* To provide a proof of concept implementation of an OpenGL
-program using modern tools/features.
-* To serve as a template for future projects and educational purposes.
-* Make it as easy as possible to read and modify the source code.
-* Provide limited benchmarking capabilities.
+* A proof of concept of an OpenGL program using modern tools/features.
+* A template for future projects and educational use.
+* As easy as possible to read and modify.
+* Limited benchmarking capabilities.
 
 ## Features:
 * Core profile OpenGL 4.3+ (4.6 requested) via a modern GLAD loader.
@@ -35,8 +34,8 @@ program using modern tools/features.
 Linux is the primary platform: that's where the demo is used and where the
 self test is run (by the author, on real hardware). CI builds on all three
 operating systems but never runs the demo, because the headless CI runners
-cannot provide the GL 4.6+ context it requires. The Windows and macOS jobs
-are compile guards; they are not actively tested as targets.
+cannot provide the GL context it requires. The Windows and macOS jobs are
+compile guards, not tested targets.
 
 ## Controls:
 * **ESC** – show the close confirmation popup.
@@ -45,8 +44,8 @@ are compile guards; they are not actively tested as targets.
 * **Gamepad** – navigate the GUI (handled by ImGui's SDL3 backend).
 
 ## Command line:
-* **`./build/demo --version`** (or `-v`) – print the version, how the binary was built, and the dependency versions it was compiled against.
-* **`./build/demo --selftest`** – run the smoke test (engine, shaders, GL state) and exit; used to catch regressions CI cannot (the headless runners have no GL context).
+* **`./build/demo --version`** (or `-v`) – print the version, build info, and the dependency versions it was compiled against.
+* **`./build/demo --selftest`** – run the smoke test (engine, shaders, GL state) and exit; catches regressions CI cannot (the headless runners have no GL context).
 * **`./build/demo --help`** (or `-h`) – print the usage text, including flag-processing order and exit codes.
 
 ## Screenshots

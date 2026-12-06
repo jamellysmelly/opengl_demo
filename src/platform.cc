@@ -43,11 +43,9 @@ Platform::Event Platform::poll_events() {
             // xdg_toplevel.close) also ends up here: with the default
             // SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE hint, SDL posts an
             // SDL_EVENT_QUIT when the last visible window's close is
-            // requested (SDL_windowevents.c). Verified against the SDL3
-            // source; if that hint ever changed, the fallback would be an
-            // SDL_EVENT_WINDOW_CLOSE_REQUESTED case here — but not both at
-            // once, or the quit could race ~Platform() while SDL is still
-            // tearing the window down.
+            // requested (SDL_windowevents.c). Do not add an
+            // SDL_EVENT_WINDOW_CLOSE_REQUESTED case as well — the quit could
+            // race ~Platform() while SDL is still tearing the window down.
             saw_quit = true;
             break;
 
@@ -230,8 +228,6 @@ void Platform::init() {
     }
 
     this->opengl_version = gl_version_string ? gl_version_string : "unknown";
-    // Query the renderer string once (the previous ternary called
-    // glGetString twice for the same value).
     const char *renderer = (const char *)glGetString(GL_RENDERER);
     this->opengl_renderer = renderer ? renderer : "unknown";
     this->system_platform = SDL_GetPlatform();
