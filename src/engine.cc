@@ -326,9 +326,20 @@ void Engine::update_camera_first_person() {
         this->apply_wheel_zoom(mouse);
         // Mouse-look: the raw motion (pointer lock makes SDL report it even
         // at the window edge) turns the view yaw/pitch.
+        //
+        // The signs are *opposite* to the orbit drag's on purpose: the two
+        // modes are different metaphors. Orbit is grab-the-world (drag right
+        // pulls the scene right; see update_camera_from_mouse()), while
+        // mouse-look is camera-steering — the standard non-inverted FPS look
+        // (mouse right -> look right, mouse up -> look up). Verified against
+        // the view-direction math (throwaway glm check, 2026-12-06): with
+        // the old -= signs, mouse right turned the view toward -X (screen
+        // left) and mouse up looked *down* — both inverted. SDL's yrel is
+        // positive downward, so += on pitch means mouse up (negative yrel)
+        // decreases pitch, which looks up.
         constexpr float look_sensitivity = 0.003f; // radians per pixel
-        this->camera.yaw -= mouse.motion_x * look_sensitivity;
-        this->camera.pitch -= mouse.motion_y * look_sensitivity;
+        this->camera.yaw += mouse.motion_x * look_sensitivity;
+        this->camera.pitch += mouse.motion_y * look_sensitivity;
         this->camera.clamp_parameters();
     }
 

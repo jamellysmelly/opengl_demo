@@ -73,9 +73,14 @@ is open — never a changelog.
    don't flip it back; Input and Camera stay pure). The owner ran the
    demo on GNOME successfully (the Xwayland-cookie fix, dotfiles
    `20d8287` — see AGENTS.md gotchas) and the 12-04 video shows orbit +
-   FPS both working. **Remaining:** the owner's *interactive* feel-check
-   — F1 toggle, mouse-look, GUI clickability, WASD-now-camera-relative
-   in both modes, wheel chase view. The visual-bug discussion is
+   FPS both working. The FPS mouse-look signs were flipped to standard
+   non-inverted (2026-12-06, owner: "up seems down, left seems right" —
+   the path had inherited the orbit's grab-world signs; orbit stays
+   grab-the-world, FPS steers the camera, so the two modes deliberately
+   use opposite signs). **Remaining:** the owner's *interactive*
+   feel-check — F1 toggle, mouse-look (now corrected), GUI clickability,
+   WASD-now-camera-relative in both modes, wheel chase view. The
+   visual-bug discussion is
    settled and shipped (2026-12-06): the checkerboard is softened
    (`138caf3`), mipmaps + a linear min filter kill the grazing-angle
    aliasing (`caa50c4`), and a sky gradient pass grounds the scene
