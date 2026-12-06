@@ -58,9 +58,6 @@ class Engine {
     SDL_Window *window = nullptr;
     SDL_GLContext gl_context_background = nullptr;
 
-    // The gamepad, if one is connected.
-    SDL_Gamepad *pad = nullptr;
-
     // The demo objects. Constructed in this order; none of them depend on
     // each other's construction, and the Engine constructor only wires them
     // up *after* all of them exist.
@@ -104,20 +101,16 @@ class Engine {
 
   private:
     // (Re)applies the swap interval to match the GUI's frame limit mode.
+    // Compares the wanted state against the driver's current state on every
+    // call (no cached state — see the implementation for why).
     void apply_frame_limit();
-
-    // Handles a gamepad connect/disconnect.
-    void handle_gamepad_device(SDL_JoystickID instance_id, bool added);
 
     // One event, reused on every poll_events() call (SDL_PollEvent fills
     // it in place).
     SDL_Event event{};
 
-    // Tracks whether the frame limit has ever been applied, and (after the
-    // first application) whether the last applied state was vsync-on or
-    // off. The first application queries the driver's real state, because
-    // the driver may start uncapped even though we want vsync.
-    bool frame_limit_applied = false;
-    bool applied_vsync = false;
+    // True if the most recent attempt to change the swap interval failed.
+    // Only ever set by a failed SDL_GL_SetSwapInterval; cleared when the
+    // driver state matches the request.
     bool frame_limit_set_failed_ = false;
 };

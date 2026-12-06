@@ -50,7 +50,11 @@ DEPS = {
     "glm": {"repo": "g-truc/glm", "kind": "archive"},
 }
 
-PIN_RE = re.compile(r'^    "([a-z0-9]+)\|([^|"]+)\|([0-9a-f]{64})"\s*$')
+# Pin lines look like:  "sdl3|https://...|<64-hex-sha>"
+# The leading whitespace is not fixed (the DEPS block could legitimately be
+# re-indented), so any amount of leading space is accepted; the capture
+# groups are what matter.
+PIN_RE = re.compile(r'^\s*"([a-z0-9]+)\|([^|"]+)\|([0-9a-f]{64})"\s*$')
 
 
 def github_get(url):
@@ -156,7 +160,14 @@ def write_pins(pins):
     block = "\n".join(f'    "{n}|{u}|{s}"' for n, u, s in pins)
     with open(DEPS_FILE, encoding="utf-8") as f:
         content = f.read()
-    new_content, count = re.subn(r'set\(DEPS\n(?:    "[a-z0-9]+\|[^"]*"\n?)+\)', f"set(DEPS\n{block}\n)", content)
+    # The DEPS block is rewritten with the canonical 4-space indent above;
+    # the match tolerates any existing indentation so a re-indented block is
+    # still found (and normalised back) rather than reported as missing.
+    new_content, count = re.subn(
+        r'set\(DEPS\n(?:\s+"[a-z0-9]+\|[^"]*"\n?)+\)',
+        f"set(DEPS\n{block}\n)",
+        content,
+    )
     if count != 1:
         raise SystemExit(f"error: could not find the DEPS block in {DEPS_FILE}")
     with open(DEPS_FILE, "w", encoding="utf-8") as f:

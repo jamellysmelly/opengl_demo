@@ -50,14 +50,19 @@ extern "C" {
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <unordered_map>
 
-// Demo version.
-inline const std::string demo_version = "OpenGL Demo v0.1.2";
+// Demo version. A string_view, not a std::string: it is a literal that is
+// only ever read (printed, passed to SDL), so the static-init heap
+// allocation a std::string would pay is pure waste. (Callers that need a
+// C string use .data(), which is null-terminated because the view is built
+// from a literal.)
+inline constexpr std::string_view demo_version = "OpenGL Demo v0.1.2";
 
-// Disclaimer.
-inline const std::string disclaimer =
+// Disclaimer. Same reasoning as demo_version: read-only literal.
+inline constexpr std::string_view disclaimer =
     "Copyright (C) 2022-2026 Jamal Royce Smith \n"
     "This program comes with ABSOLUTELY NO WARRANTY.\n"
     "This is free software, and you are welcome\n"
@@ -75,4 +80,7 @@ inline constexpr int OPENGL_MIN_MAJOR_VERSION = 4;
 inline constexpr int OPENGL_MIN_MINOR_VERSION = 3;
 
 // GLSL source version string matching the minimum supported core profile.
+// A std::string (not string_view) because the shader sources in shaders.hh
+// concatenate it with more literals at static-init time, which needs
+// std::string's operator+.
 inline const std::string glsl_version_string = "#version 430\n";

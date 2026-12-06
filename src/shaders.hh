@@ -26,14 +26,14 @@
 
 // Vertex shader: passes per-vertex colour through to the fragment shader.
 inline const std::string vertex_colour_vertex_shader_source = //
-    glsl_version_string +                                    //
-    "layout (location = 0) in vec3 pos;\n"                   //
-    "layout (location = 1) in vec3 color;\n"                 //
-    "uniform mat4 MVP;\n"                                    //
-    "out vec3 vertexColor;\n"                                //
-    "void main() {\n"                                        //
-    "    vertexColor = color;\n"                             //
-    "    gl_Position = MVP * vec4(pos, 1.00f);\n"            //
+    glsl_version_string +                                     //
+    "layout (location = 0) in vec3 pos;\n"                    //
+    "layout (location = 1) in vec3 color;\n"                  //
+    "uniform mat4 MVP;\n"                                     //
+    "out vec3 vertexColor;\n"                                 //
+    "void main() {\n"                                         //
+    "    vertexColor = color;\n"                              //
+    "    gl_Position = MVP * vec4(pos, 1.00f);\n"             //
     "}\n";
 
 inline const std::string vertex_colour_fragment_shader_source = //
@@ -57,9 +57,9 @@ inline const std::string solid_colour_vertex_shader_source = //
     "}\n";
 
 inline const std::string solid_colour_fragment_shader_source = //
-    glsl_version_string +                                       //
-    "in vec3 color;\n"                                          //
-    "out vec4 out_color;\n"                                     //
-    "void main() {\n"                                           //
-    "    out_color = vec4(color, 1.00f);\n"                     //
+    glsl_version_string +                                      //
+    "in vec3 color;\n"                                         //
+    "out vec4 out_color;\n"                                    //
+    "void main() {\n"                                          //
+    "    out_color = vec4(color, 1.00f);\n"                    //
     "}\n";

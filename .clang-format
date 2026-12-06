@@ -1,2 +1,14 @@
+# clang-format configuration for the demo.
+#
+# The codebase style (see CONTRIBUTING.md): 4-space indents, 80-column
+# limit, braces on the same line as the statement, pointers attached to the
+# variable (Engine *demo, not Engine* demo). BasedOnStyle: LLVM gets the
+# brace and spacing rules right; the overrides below fix the indent width
+# and column limit, which are the two things LLVM defaults get wrong for
+# this project, and pin the pointer alignment explicitly.
+---
+BasedOnStyle: LLVM
 IndentWidth: 4
 TabWidth: 4
+ColumnLimit: 80
+PointerAlignment: Right

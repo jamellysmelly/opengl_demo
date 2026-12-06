@@ -24,11 +24,11 @@
 namespace {
 
 // The mesh data for each supported polygon: a pointer into the static
-// vertex table, the number of vertices to draw, and a display name.
-// (The counts match the tables: the cube is 12 triangles x 3 vertices.)
-const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3, "Triangle"};
-const MeshData mesh_data_square{Polygon::square_vertices, 6, "Square"};
-const MeshData mesh_data_cube{Polygon::cube_vertices, 36, "Cube"};
+// vertex table and the number of vertices to draw. (The counts match the
+// tables: the cube is 12 triangles x 3 vertices.)
+const MeshData mesh_data_triangle{Polygon::triangle_vertices, 3};
+const MeshData mesh_data_square{Polygon::square_vertices, 6};
+const MeshData mesh_data_cube{Polygon::cube_vertices, 36};
 
 } // namespace
 
@@ -39,9 +39,13 @@ const MeshData &Polygon::current_mesh() const {
     case PolygonType::Square:
         return mesh_data_square;
     case PolygonType::Cube:
-    default:
         return mesh_data_cube;
     }
+    // Unreachable while PolygonType has exactly these three values; the
+    // throw (rather than a silent fallback to one of the meshes) means a
+    // future fourth enum value cannot hide behind a wrong-but-plausible
+    // default.
+    throw std::runtime_error("current_mesh: unknown PolygonType value");
 }
 
 // Sets the solid colour to a random value.
@@ -67,23 +71,39 @@ void Polygon::present_current_polygon(Engine *engine) {
     glBindVertexArray(engine->vao);
     glBindBuffer(GL_ARRAY_BUFFER, engine->vbo);
 
-    // Upload the current polygon's vertices. GL_STATIC_DRAW because the
-    // data never changes for a given polygon type (24 bytes per vertex:
-    // 6 floats x 4 bytes = position + colour).
-    glBufferData(GL_ARRAY_BUFFER,
-                 static_cast<GLsizeiptr>(mesh.vertex_count * 24),
-                 mesh.vertices, GL_STATIC_DRAW);
+    // Upload the current polygon's vertices, but only when the mesh changed
+    // since the last upload. The data is static per polygon type (GL's
+    // STATIC_DRAW hint says exactly that), so re-uploading every frame with
+    // glBufferData would reallocate the buffer store for nothing. The
+    // attribute pointers are part of the VAO state, so they only need
+    // setting alongside the upload.
+    // (24 bytes per vertex: 6 floats x 4 bytes = position + colour.)
+    if (this->uploaded_polygon_ != static_cast<int>(this->current_polygon)) {
+        glBufferData(GL_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(mesh.vertex_count * 24),
+                     mesh.vertices, GL_STATIC_DRAW);
 
-    // Attribute 0: position (3 floats), stride 24, offset 0.
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                          (void *)0);
-    glEnableVertexAttribArray(0);
-    // Attribute 1: colour (3 floats), stride 24, offset 12.
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                          (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
+        // Attribute 0: position (3 floats), stride 24, offset 0.
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void *)0);
+        glEnableVertexAttribArray(0);
+        // Attribute 1: colour (3 floats), stride 24, offset 12.
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void *)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
 
-    // Use the current shader program and upload its uniforms.
+        this->uploaded_polygon_ = static_cast<int>(this->current_polygon);
+    }
+
+    // Use the current shader program and upload its uniforms. The pointer
+    // is checked because it is a raw pointer that could in principle be
+    // null (see render_one_frame in main.cc for the same guard); an
+    // unloaded program (id 0) would make glUseProgram a silent no-op.
+    if (engine->current_shader == nullptr ||
+        !engine->current_shader->loaded()) {
+        throw std::runtime_error(
+            "present_current_polygon: no current shader program");
+    }
     glUseProgram(engine->current_shader->id());
     if (engine->current_shader == &engine->solid_colour_shader) {
         int32_t colour_index =

@@ -22,12 +22,11 @@ void Camera::update_view(Engine *engine, uint32_t shader_program_id) {
     // correct when the window is resized (45-degree vertical field of view,
     // near/far planes at 0.1 and 10 — the scene is a ~1-unit object at a
     // distance of a few units, so anything beyond 10 is irrelevant).
-    float aspect =
-        (engine->win_h > 0) ? static_cast<float>(engine->win_w) /
-                                  static_cast<float>(engine->win_h)
-                            : 1.0f;
-    this->projection_ = glm::perspective(glm::radians(45.0f), aspect, 0.1f,
-                                         10.0f);
+    float aspect = (engine->win_h > 0) ? static_cast<float>(engine->win_w) /
+                                             static_cast<float>(engine->win_h)
+                                       : 1.0f;
+    this->projection_ =
+        glm::perspective(glm::radians(45.0f), aspect, 0.1f, 10.0f);
 
     // Advance the angle before building the matrix so auto-rotation is
     // visible immediately, and wrap it to a single revolution. (0.01 rad
@@ -45,9 +44,8 @@ void Camera::update_view(Engine *engine, uint32_t shader_program_id) {
     // the camera position. glm multiplies right-to-left (the rightmost
     // matrix acts on the vertex first), so the rotation happens in the
     // object's own frame and the translation places the result.
-    glm::mat4 rotation =
-        glm::rotate(glm::mat4(1.0f), this->current_rotate_angle,
-                    this->current_rotate_axis);
+    glm::mat4 rotation = glm::rotate(
+        glm::mat4(1.0f), this->current_rotate_angle, this->current_rotate_axis);
     this->model_view_ =
         glm::translate(glm::mat4(1.0f), this->current_trans_vec) * rotation;
 

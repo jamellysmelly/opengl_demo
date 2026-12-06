@@ -30,9 +30,10 @@
 
 // glibc version reporting. gnu_get_libc_version() exists only on glibc
 // systems (Linux): Windows and macOS have no glibc — they link the MSVC
-// runtime DLLs / libSystem instead — so this whole block is compiled out
-// on those platforms and the --version "Requires: glibc" line is simply
-// never printed there.
+// runtime DLLs / libSystem instead — so the "Requires: glibc" line is
+// simply never printed there. The header is included whenever __GLIBC__ is
+// defined; whether the line actually prints depends on CMake's probe (see
+// DEMO_GLIBC_VERSION below).
 #ifdef __GLIBC__
 #include <gnu/libc-version.h>
 #endif
@@ -41,6 +42,15 @@
 // fallback keeps the file compilable outside the CMake build).
 #ifndef DEMO_BUILD_TYPE
 #define DEMO_BUILD_TYPE "unspecified"
+#endif
+
+// The glibc version the binary was built against, baked in by CMake. The
+// fallback keeps the file compilable outside the CMake build; the empty
+// string means "version unknown" and tells the reporting block below to
+// skip the line (this also covers cross-compiling, where CMake's probe
+// compiles but cannot run).
+#ifndef DEMO_GLIBC_VERSION
+#define DEMO_GLIBC_VERSION ""
 #endif
 
 // The compiler that built this binary, as a string.
@@ -114,13 +124,24 @@ static void print_version() {
               << ", " << DEMO_BUILD_TYPE << ") on " << platform_id()
               << " built " << (build_date[0] != '\0' ? build_date : __DATE__)
               << std::endl;
-#ifdef __GLIBC__
     // The glibc version this binary was built against (baked in by CMake)
     // is the minimum its target machine must have: a binary runs only on
     // glibc >= its build host. Show the running machine's glibc next to
     // it, but only when the two differ (the common case is identical, and
     // repeating it would just be noise).
-    {
+    //
+    // Two conditions gate this line. __GLIBC__ because the header and
+    // gnu_get_libc_version() only exist on glibc systems (Windows/macOS
+    // link the MSVC runtime / libSystem instead). And a non-empty
+    // DEMO_GLIBC_VERSION because CMake only *runs* its probe on hosts that
+    // can execute the probe binary — cross-compiling or a noexec build
+    // directory can stop that — and an empty string means "version
+    // unknown", so the line is skipped rather than printed blank.
+    // (The check is runtime, not #if: the preprocessor cannot index a
+    // string literal, so a compile-time test of the macro's first char is
+    // not expressible.)
+#if defined(__GLIBC__)
+    if (DEMO_GLIBC_VERSION[0] != '\0') {
         const char *running = gnu_get_libc_version();
         std::cout << "Requires: glibc " DEMO_GLIBC_VERSION;
         if (std::strcmp(running, DEMO_GLIBC_VERSION) != 0) {
@@ -129,16 +150,14 @@ static void print_version() {
         std::cout << std::endl;
     }
 #endif
-    std::cout << "Dependencies: SDL3 "
-              << SDL_MAJOR_VERSION << "." << SDL_MINOR_VERSION << "."
-              << SDL_MICRO_VERSION << ", GLAD " << GLAD_GENERATOR_VERSION
-              << ", GLM " << GLM_VERSION_MAJOR << "." << GLM_VERSION_MINOR
-              << "." << GLM_VERSION_PATCH << ", Dear ImGui " << IMGUI_VERSION
-              << std::endl;
+    std::cout << "Dependencies: SDL3 " << SDL_MAJOR_VERSION << "."
+              << SDL_MINOR_VERSION << "." << SDL_MICRO_VERSION << ", GLAD "
+              << GLAD_GENERATOR_VERSION << ", GLM " << GLM_VERSION_MAJOR << "."
+              << GLM_VERSION_MINOR << "." << GLM_VERSION_PATCH
+              << ", Dear ImGui " << IMGUI_VERSION << std::endl;
     std::cout << "OpenGL: " << OPENGL_MAJOR_VERSION << "."
               << OPENGL_MINOR_VERSION << " core profile requested ("
-              << OPENGL_MIN_MAJOR_VERSION << "."
-              << OPENGL_MIN_MINOR_VERSION
+              << OPENGL_MIN_MAJOR_VERSION << "." << OPENGL_MIN_MINOR_VERSION
               << " or newer accepted)" << std::endl;
 }
 
@@ -147,6 +166,15 @@ static void print_version() {
 static void render_one_frame(Engine *demo) {
     demo->poll_events();
     demo->begin_frame();
+    // current_shader is a raw pointer assigned in the Engine constructor;
+    // a null here means the engine was never fully constructed (or the
+    // pointer was clobbered), and every GL call below would dereference it.
+    // Fail loudly with a diagnostic instead of segfaulting.
+    if (demo->current_shader == nullptr || !demo->current_shader->loaded()) {
+        throw std::runtime_error(
+            "render_one_frame: no current shader program (Engine not "
+            "fully constructed?)");
+    }
     demo->camera.update_view(demo, demo->current_shader->id());
     demo->polygon.present_current_polygon(demo);
     demo->imgui_handler.present_imgui(demo);
@@ -169,8 +197,7 @@ static int run_selftest() {
     std::cout << "[selftest] engine constructed. GL: " << demo->opengl_version
               << " on " << demo->opengl_renderer << "\n";
 
-    const PolygonType polygons[] = {PolygonType::Triangle,
-                                    PolygonType::Square,
+    const PolygonType polygons[] = {PolygonType::Triangle, PolygonType::Square,
                                     PolygonType::Cube};
     // Every combination the demo can present: three polygons, two shaders,
     // three rotation axes.
@@ -188,6 +215,12 @@ static int run_selftest() {
                 for (auto axis : axes) {
                     demo->camera.current_rotate_axis = axis;
                     demo->camera.current_rotate_angle += 0.3f;
+                    // Mutate the solid colour before each frame so the
+                    // solid-colour shader's uniform upload is exercised
+                    // with a changing value, not just the initial one
+                    // (rand_colour is a no-op for the vertex-colour
+                    // shader, which ignores the uniform).
+                    demo->polygon.rand_colour();
                     render_one_frame(demo.get());
 
                     if (glGetError() != GL_NO_ERROR) {
@@ -197,8 +230,7 @@ static int run_selftest() {
                 }
             }
         }
-        // Exercise the random-colour path and a camera translation.
-        demo->polygon.rand_colour();
+        // Exercise a camera translation.
         demo->camera.current_trans_vec =
             glm::vec3(0.2f, -0.1f, -2.0f + frame * 0.01f);
     }
@@ -256,27 +288,48 @@ static int run_selftest() {
     return 0;
 }
 
+// Prints the usage text for --help.
+static void print_help() {
+    std::cout << "Usage: demo [options]\n"
+              << "\n"
+              << "Options:\n"
+              << "  (none)       run the interactive demo\n"
+              << "  --selftest   run the smoke test (engine, shaders, GL\n"
+              << "               state) instead of the demo; exits 0 on pass\n"
+              << "  --version    print version and build info, then exit\n"
+              << "  -v           same as --version\n"
+              << "  --help, -h   print this help and exit\n";
+}
+
 int main(int argc, char **argv) {
-    // --version / -v: print the version and exit before touching SDL or GL
-    // (cheap, and it works even on a machine that cannot run the demo).
+    // One pass over the arguments. --version/-v and --help/-h exit before
+    // touching SDL or GL (cheap, and they work even on a machine that cannot
+    // run the demo); --selftest is remembered for after the banner. Unknown
+    // arguments are reported rather than silently ignored, so a typo in a
+    // flag does not look like a no-op run.
+    bool selftest = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--version") == 0 ||
-            std::strcmp(argv[i], "-v") == 0) {
+        const char *arg = argv[i];
+        if (std::strcmp(arg, "--version") == 0 || std::strcmp(arg, "-v") == 0) {
             print_version();
             return 0;
         }
-    }
-
-    std::cout << demo_version << "\n" << std::endl;
-    std::cout << disclaimer << std::endl;
-
-    // --selftest: run the smoke test instead of the interactive demo.
-    bool selftest = false;
-    for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--selftest") == 0) {
-            selftest = true;
+        if (std::strcmp(arg, "--help") == 0 || std::strcmp(arg, "-h") == 0) {
+            print_help();
+            return 0;
         }
+        if (std::strcmp(arg, "--selftest") == 0) {
+            selftest = true;
+            continue;
+        }
+        std::cerr << "Unknown argument: " << arg << " (try --help)\n";
+        return 1;
     }
+
+    // Version line, then a blank line, then the disclaimer (which ends with
+    // its own newline; the endl adds the blank line after it).
+    std::cout << demo_version << "\n\n";
+    std::cout << disclaimer << std::endl;
 
     try {
         if (selftest) {
@@ -287,8 +340,7 @@ int main(int argc, char **argv) {
         auto demo = std::make_unique<Engine>();
 
         // Send intro text to the terminal.
-        std::cout << "Running on " << demo->system_platform << "...\n"
-                  << std::endl;
+        std::cout << "Running on " << demo->system_platform << "...\n";
 
         // Main loop.
         while (demo->should_run) {

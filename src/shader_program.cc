@@ -48,8 +48,7 @@ ShaderProgram::ShaderProgram(std::string name, std::string vertex_source,
         glGetProgramiv(program_id_, GL_INFO_LOG_LENGTH, &log_length);
         if (log_length > 1) {
             std::string log(static_cast<size_t>(log_length), ' ');
-            glGetProgramInfoLog(program_id_, log_length, nullptr,
-                                &log[0]);
+            glGetProgramInfoLog(program_id_, log_length, nullptr, &log[0]);
             std::cerr << name_ << " shader link log:\n" << log << "\n";
         }
         // Destroy the failed program so this object stays empty (id 0).
@@ -62,8 +61,7 @@ ShaderProgram::ShaderProgram(std::string name, std::string vertex_source,
 }
 
 ShaderProgram::ShaderProgram(ShaderProgram &&other) noexcept
-    : name_(std::move(other.name_)),
-      program_id_(other.program_id_),
+    : name_(std::move(other.name_)), program_id_(other.program_id_),
       uniform_locations_(std::move(other.uniform_locations_)) {
     // Take ownership of the GL object id; the moved-from object no longer
     // owns it, so its destructor will not delete the program twice.
@@ -103,8 +101,7 @@ int32_t ShaderProgram::uniform_location(const char *name) const {
     if (it != uniform_locations_.end()) {
         return it->second;
     }
-    int32_t location =
-        static_uniform_location(program_id_, name);
+    int32_t location = static_uniform_location(program_id_, name);
     uniform_locations_.emplace(name, location);
     return location;
 }
@@ -121,8 +118,8 @@ void ShaderProgram::log_gl_error(const char *context) {
     // this after a GL call you want to audit; a clean run prints nothing.
     uint32_t error = glGetError();
     if (error != GL_NO_ERROR) {
-        std::cerr << "GL error after " << context << ": " << error
-                  << " (0x" << std::hex << error << std::dec << ")\n";
+        std::cerr << "GL error after " << context << ": " << error << " (0x"
+                  << std::hex << error << std::dec << ")\n";
     }
 }
 

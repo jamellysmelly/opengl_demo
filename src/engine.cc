@@ -20,11 +20,12 @@
 #include "shaders.hh"
 
 Engine::Engine() {
-    std::cout << "Initializing Engine...\n" << std::endl;
+    std::cout << "Initializing Engine...\n";
 
-    // Initialize SDL (video for the window/GL context, gamepad for GUI
-    // navigation).
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+    // Initialize SDL (video only: the window and the GL context). ImGui's
+    // SDL3 backend opens gamepads it tracks itself, so no gamepad subsystem
+    // is initialised here.
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
         throw std::runtime_error(std::string("SDL_Init failed: ") +
                                  SDL_GetError());
     }
@@ -44,7 +45,7 @@ Engine::Engine() {
     // property is a key/value pair consumed by SDL_CreateWindowWithProperties.
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING,
-                          demo_version.c_str());
+                          demo_version.data());
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER,
                           SDL_WINDOWPOS_CENTERED);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER,
@@ -53,12 +54,11 @@ Engine::Engine() {
                           this->win_w);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER,
                           this->win_h);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN,
-                           true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN,
                            true);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN,
-                           true);
+    SDL_SetBooleanProperty(
+        props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
 
     this->window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
@@ -89,8 +89,7 @@ Engine::Engine() {
     // current context — the most portable option, and it avoids GLAD's own
     // dlopen machinery.
     if (gladLoadGL([](const char *name) -> GLADapiproc {
-            return reinterpret_cast<GLADapiproc>(
-                SDL_GL_GetProcAddress(name));
+            return reinterpret_cast<GLADapiproc>(SDL_GL_GetProcAddress(name));
         }) == 0) {
         throw std::runtime_error("gladLoadGL failed: could not load "
                                  "OpenGL function pointers");
@@ -102,7 +101,10 @@ Engine::Engine() {
     const char *gl_version_string = (const char *)glGetString(GL_VERSION);
     int gl_major = 0, gl_minor = 0;
     if (gl_version_string != nullptr) {
-        // The version is the first field, e.g. "4.6.0 Core Profile ..."
+        // The version is the first field, e.g. "4.6.0 Core Profile ...".
+        // An unreadable version string leaves both at 0, which the check
+        // below rejects (the minimum is 4.3), so an unchecked return is
+        // safe here by construction.
         sscanf(gl_version_string, "%d.%d", &gl_major, &gl_minor);
     }
     bool version_ok = (gl_major > OPENGL_MIN_MAJOR_VERSION) ||
@@ -120,10 +122,10 @@ Engine::Engine() {
     }
 
     this->opengl_version = gl_version_string ? gl_version_string : "unknown";
-    this->opengl_renderer =
-        (const char *)glGetString(GL_RENDERER) ?
-            (const char *)glGetString(GL_RENDERER)
-            : "unknown";
+    // Query the renderer string once (the previous ternary called
+    // glGetString twice for the same value).
+    const char *renderer = (const char *)glGetString(GL_RENDERER);
+    this->opengl_renderer = renderer ? renderer : "unknown";
     this->system_platform = SDL_GetPlatform();
 
     std::cout << "OpenGL " << this->opengl_version << " on "
@@ -136,18 +138,24 @@ Engine::Engine() {
     glDepthFunc(GL_LESS);
 
     // Generate the vertex array and buffer objects used for the polygon.
+    // glGenVertexArray/Buffer return 0 on failure; treating that as fatal
+    // keeps a broken driver from silently drawing nothing.
     glGenVertexArrays(1, &this->vao);
     glGenBuffers(1, &this->vbo);
+    if (this->vao == 0 || this->vbo == 0) {
+        throw std::runtime_error(
+            "glGenVertexArrays/glGenBuffers failed (driver returned id 0)");
+    }
     ShaderProgram::log_gl_error("vao/vbo generation");
 
     // Compile and link the shader programs, then default to the vertex-colour
     // one.
-    this->vertex_colour_shader = ShaderProgram(
-        "vertex_colour", vertex_colour_vertex_shader_source,
-        vertex_colour_fragment_shader_source);
-    this->solid_colour_shader = ShaderProgram(
-        "solid_colour", solid_colour_vertex_shader_source,
-        solid_colour_fragment_shader_source);
+    this->vertex_colour_shader =
+        ShaderProgram("vertex_colour", vertex_colour_vertex_shader_source,
+                      vertex_colour_fragment_shader_source);
+    this->solid_colour_shader =
+        ShaderProgram("solid_colour", solid_colour_vertex_shader_source,
+                      solid_colour_fragment_shader_source);
     this->current_shader = &this->vertex_colour_shader;
 
     // Initialize the GUI now that the window and GL context exist. This is
@@ -158,11 +166,11 @@ Engine::Engine() {
     // Apply the default frame limit (vsync on).
     this->apply_frame_limit();
 
-    std::cout << "Engine initialized.\n" << std::endl;
+    std::cout << "Engine initialized.\n";
 }
 
 Engine::~Engine() {
-    std::cout << "Quitting...\n" << std::endl;
+    std::cout << "Quitting...\n";
 
     // Tear down the GUI *before* destroying the GL context: ImGui releases
     // its font texture, which requires a live GL context.
@@ -171,11 +179,6 @@ Engine::~Engine() {
     // (The ShaderProgram members are destroyed automatically after the body
     // of this function, in member-declaration order, each deleting its GL
     // program while the context is still alive.)
-
-    if (this->pad != nullptr) {
-        SDL_CloseGamepad(this->pad);
-        this->pad = nullptr;
-    }
 
     if (this->vao != 0) {
         glDeleteVertexArrays(1, &this->vao);
@@ -199,23 +202,26 @@ Engine::~Engine() {
 void Engine::apply_frame_limit() {
     bool want_vsync = this->imgui_handler.use_vsync;
 
-    // On the first call, learn the driver's real current swap interval
-    // instead of assuming one. The driver can start out uncapped even
-    // though we want vsync (that assumption is what left startup running
-    // uncapped with the checkbox ticked).
+    // Compare the wanted state against what the driver actually reports,
+    // every call. There is deliberately no cached "what we last applied"
+    // state: a cache can desync from the driver (a failed SetSwapInterval,
+    // or a change made out of band by the compositor or another tool) and
+    // then never retry, leaving the demo stuck in the wrong mode for the
+    // rest of the run. The driver query is cheap, and querying it means a
+    // transient failure recovers on the next frame instead of latching.
     //
-    // A query that fails leaves current == -1 (unknown), which is treated
-    // as "not vsync" here: the worst case is one redundant
-    // SDL_GL_SetSwapInterval call below, which either succeeds (good) or
-    // sets frame_limit_set_failed_ (which the GUI reports).
-    if (!this->frame_limit_applied) {
-        int current = -1;
-        SDL_GL_GetSwapInterval(&current);
-        this->applied_vsync = (current == 1);
-        this->frame_limit_applied = true;
-    }
-
-    if (want_vsync == this->applied_vsync) {
+    // A query that fails reports -1 (unknown). That is treated as "not
+    // vsync": if vsync is wanted, a SetSwapInterval is attempted (and a
+    // failure sets frame_limit_set_failed_, which the GUI reports); if
+    // uncapped is wanted, the unknown state already matches and nothing is
+    // done.
+    int current = this->current_swap_interval();
+    if (want_vsync == (current == 1)) {
+        // Already in the wanted state. Clear the failure flag too: it only
+        // describes the *last* attempt, and the driver state now matches
+        // the request, so any warning from an earlier failed attempt is
+        // stale.
+        this->frame_limit_set_failed_ = false;
         return;
     }
     if (!SDL_GL_SetSwapInterval(want_vsync ? 1 : 0)) {
@@ -224,7 +230,6 @@ void Engine::apply_frame_limit() {
         this->frame_limit_set_failed_ = true;
         return;
     }
-    this->applied_vsync = want_vsync;
     this->frame_limit_set_failed_ = false;
 }
 
@@ -234,23 +239,6 @@ int32_t Engine::current_swap_interval() const {
         return current;
     }
     return -1;
-}
-
-void Engine::handle_gamepad_device(SDL_JoystickID instance_id,
-                                   bool added) {
-    if (added) {
-        this->pad = SDL_OpenGamepad(instance_id);
-        if (this->pad != nullptr) {
-            std::cout << "Gamepad connected: "
-                      << SDL_GetGamepadName(this->pad) << "\n";
-        }
-    } else {
-        if (this->pad != nullptr) {
-            SDL_CloseGamepad(this->pad);
-            this->pad = nullptr;
-            std::cout << "Gamepad disconnected.\n";
-        }
-    }
 }
 
 // Toggles fullscreen on the engine's window (called on F11).
@@ -283,13 +271,6 @@ void Engine::poll_events() {
             }
             break;
 
-        case SDL_EVENT_GAMEPAD_ADDED:
-            this->handle_gamepad_device(this->event.gdevice.which, true);
-            break;
-        case SDL_EVENT_GAMEPAD_REMOVED:
-            this->handle_gamepad_device(this->event.gdevice.which, false);
-            break;
-
         default:
             break;
         }
@@ -320,12 +301,33 @@ void Engine::end_frame() {
     // Software frame limiting: if vsync is off, sleep until the per-frame
     // budget is reached. With vsync on, the GPU paces us and we skip the
     // sleep entirely.
+    //
+    // Note the budget is measured *after* the swap, so the achieved frame
+    // rate is 1 / (budget + frame render time) — the GUI's FPS reading will
+    // sit slightly below max_fps. That is inherent to sleeping after the
+    // present rather than before it; moving the sleep earlier would need a
+    // timestamp of the previous frame's end.
     double budget = this->imgui_handler.frame_time_budget();
     if (budget > 0.0) {
+        std::chrono::steady_clock::time_point start =
+            std::chrono::steady_clock::now();
         std::chrono::steady_clock::time_point target =
-            std::chrono::steady_clock::now() +
+            start +
             std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                 std::chrono::duration<double>(budget));
+
+        // Sleep all but the last ~1 ms of the budget, then spin. Pure
+        // spinning burns a full core at low FPS caps and turns every
+        // schedule quantum into a syscall storm at high ones; pure sleeping
+        // overshoots by a scheduler tick (several ms) and caps the rate far
+        // below max_fps. The hybrid gets the accuracy of spinning with the
+        // CPU cost of sleeping. The spin tail is deliberately short enough
+        // that a scheduler tick cannot overshoot it by much.
+        constexpr double spin_tail_s = 0.001;
+        if (budget > spin_tail_s) {
+            std::this_thread::sleep_for(
+                std::chrono::duration<double>(budget - spin_tail_s));
+        }
         while (std::chrono::steady_clock::now() < target) {
             std::this_thread::yield();
         }

@@ -24,7 +24,19 @@
 void ImGuiHandler::init(Engine *engine) {
     // Set up the Dear ImGui context (a process-wide singleton) and use the
     // built-in dark theme.
-    IMGUI_CHECKVERSION();
+    //
+    // IMGUI_CHECKVERSION() verifies the compiled imgui library matches the
+    // headers (version string and struct layouts). The macro's internal
+    // IM_ASSERT is a no-op in Release builds, but the underlying function
+    // still returns false on mismatch, so the return value is checked here:
+    // a mismatch means undefined behaviour (mixed struct layouts across
+    // translation units), which is worth a hard failure rather than a
+    // silent corrupt-GUI run.
+    if (!IMGUI_CHECKVERSION()) {
+        throw std::runtime_error(
+            "ImGui version/ABI mismatch: the compiled Dear ImGui library "
+            "does not match the headers (see the message above)");
+    }
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
 
@@ -34,8 +46,7 @@ void ImGuiHandler::init(Engine *engine) {
     if (!ImGui_ImplSDL3_InitForOpenGL(engine->window,
                                       engine->gl_context_background)) {
         throw std::runtime_error(
-            std::string("ImGui SDL3 backend init failed: ") +
-            SDL_GetError());
+            std::string("ImGui SDL3 backend init failed: ") + SDL_GetError());
     }
     if (!ImGui_ImplOpenGL3_Init(glsl_version_string.c_str())) {
         throw std::runtime_error(std::string("ImGui OpenGL3 backend init "
@@ -64,9 +75,7 @@ void ImGuiHandler::shutdown() {
     this->initialized = false;
 }
 
-ImGuiHandler::~ImGuiHandler() {
-    this->shutdown();
-}
+ImGuiHandler::~ImGuiHandler() { this->shutdown(); }
 
 void ImGuiHandler::present_close_game_popup(Engine *engine) {
     // Open the popup; this needs to be called every frame it should be up.
@@ -82,6 +91,11 @@ void ImGuiHandler::present_close_game_popup(Engine *engine) {
         ImGui::Separator();
 
         if (ImGui::Button("OK", ImVec2(120, 0))) {
+            // Close the popup explicitly rather than relying on the
+            // IsPopupOpen check below to notice it went away: that check
+            // depends on ImGui's internal frame ordering, and closing here
+            // makes the intent explicit in both branches.
+            ImGui::CloseCurrentPopup();
             engine->should_run = false;
         }
         // OK gets the initial focus so Enter/keyboard navigation confirms
@@ -94,9 +108,10 @@ void ImGuiHandler::present_close_game_popup(Engine *engine) {
         ImGui::EndPopup();
     }
 
-    // If the popup was dismissed (Cancel, background click, or OK was
-    // already handled above), reset the flag so it only reopens on the
-    // next escape press.
+    // If the popup was dismissed by any other means (background click, the
+    // window manager's close), reset the flag so it only reopens on the
+    // next escape press. The OK/Cancel buttons close the popup themselves
+    // above, so this is the fallback path, not the primary one.
     if (!ImGui::IsPopupOpen("Close game?")) {
         this->show_close_game_popup = false;
     }
@@ -109,12 +124,12 @@ void ImGuiHandler::present_colour_window(Engine *engine) {
     // Edit the background colour. ImGui's colour edits work on raw float
     // arrays, so cast the first three floats of the glm::vec4 (x, y, z;
     // the w is left untouched).
-    ImGui::ColorEdit3("background colour",
-                      (float *)&this->background_colour);
+    ImGui::ColorEdit3("background colour", (float *)&this->background_colour);
 
     if (engine->current_shader == &engine->solid_colour_shader) {
         // Edit the polygon colour.
-        ImGui::ColorEdit3("polygon colour", (float *)&engine->polygon.solid_colour);
+        ImGui::ColorEdit3("polygon colour",
+                          (float *)&engine->polygon.solid_colour);
 
         // Click to get a random polygon colour.
         if (ImGui::Button("Random polygon colour")) {
@@ -173,12 +188,9 @@ void ImGuiHandler::present_camera_window(Engine *engine) {
 
     // Sliders for the current camera position.
     ImGui::Text("Current position");
-    ImGui::SliderFloat("x", &engine->camera.current_trans_vec.x, -4.3f,
-                       4.3f);
-    ImGui::SliderFloat("y", &engine->camera.current_trans_vec.y, -2.0f,
-                       2.0f);
-    ImGui::SliderFloat("z", &engine->camera.current_trans_vec.z, -6.0f,
-                       0.0f);
+    ImGui::SliderFloat("x", &engine->camera.current_trans_vec.x, -4.3f, 4.3f);
+    ImGui::SliderFloat("y", &engine->camera.current_trans_vec.y, -2.0f, 2.0f);
+    ImGui::SliderFloat("z", &engine->camera.current_trans_vec.z, -6.0f, 0.0f);
 
     // Click to reset the camera position.
     if (ImGui::Button("Reset position")) {
@@ -239,7 +251,12 @@ void ImGuiHandler::present_main_window(Engine *engine) {
     // Frame limiting controls.
     ImGui::Checkbox("Use vsync (recommended)", &this->use_vsync);
     if (!this->use_vsync) {
-        ImGui::SliderInt("Max FPS", &this->max_fps, 1, 1000);
+        // 0 means uncapped (frame_time_budget() returns 0 for it), so the
+        // slider's lower bound is 0, not 1.
+        ImGui::SliderInt("Max FPS", &this->max_fps, 0, 1000);
+        if (this->max_fps == 0) {
+            ImGui::TextUnformatted("(0 = uncapped)");
+        }
     }
     // Show the state the driver is actually using, so it is obvious whether
     // the requested mode took effect.

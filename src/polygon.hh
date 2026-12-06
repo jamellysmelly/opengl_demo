@@ -25,25 +25,24 @@
 // the GL objects that hold them on the GPU (VAO/VBO) live on the Engine.
 
 // The supported polygon types.
-enum class PolygonType {
-    Triangle = 0,
-    Square = 1,
-    Cube = 2
-};
+enum class PolygonType { Triangle = 0, Square = 1, Cube = 2 };
 
 // All vertices are interleaved as 3 position floats + 3 colour floats
 // (stride of 24 bytes, position offset 0, colour offset 12).
 struct MeshData {
     const float *vertices = nullptr;
     uint32_t vertex_count = 0;
-    const char *name = "";
 };
 
 class Engine;
 
 class Polygon {
   public:
-    // Interleaved (position, colour) triangle data.
+    // Interleaved (position, colour) triangle data. The tables below are
+    // hand-aligned into readable columns; clang-format off keeps its
+    // re-alignment/reflow from destroying that (the cube table in particular
+    // becomes unreadable when wrapped).
+    // clang-format off
     static constexpr float triangle_vertices[18] = {
         // Position         // Colour
         0.5f,  0.5f,  0.0f, 1.0f, 0.0f, 0.0f, // Top right
@@ -102,6 +101,7 @@ class Polygon {
         -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
         0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f
     };
+    // clang-format on
 
     // Returns the mesh data for the current polygon type.
     const MeshData &current_mesh() const;
@@ -123,4 +123,11 @@ class Polygon {
     float random_float();
 
     std::mt19937 rng_{std::random_device{}()};
+
+    // The polygon type whose vertex data is currently uploaded to the VBO
+    // (see present_current_polygon). Initialised to a value that cannot
+    // match any real PolygonType, so the first draw always uploads.
+    // (std::optional would need <optional>; a sentinel int keeps the header
+    // dependency-free.)
+    int uploaded_polygon_ = -1;
 };

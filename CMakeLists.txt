@@ -36,8 +36,13 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # Default to a Release build when the user did not pick one explicitly
 # (single-config generators; multi-config ones like Xcode are left alone).
+# No FORCE: a plain cache set only writes the value when the cache entry is
+# absent, which is exactly the "default if unset" semantics wanted here.
+# FORCE would rewrite the cache entry on every configure and could clobber a
+# build type the user set (e.g. by reconfiguring an existing build dir with a
+# different -DCMAKE_BUILD_TYPE).
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type")
 endif()
 
 include(FetchContent)
@@ -49,8 +54,10 @@ include(CheckCXXSourceCompiles)
 # On glibc systems, compile a tiny program against <gnu/libc-version.h>
 # (the header exists exactly when glibc does); if it compiles, link it and
 # capture the version string. On anything else (musl, macOS, Windows) the
-# probe fails and no define is set, so the "Requires: glibc" line is not
-# emitted there — the demo must not "crap out" on platforms without glibc.
+# probe fails and no define is set. If the probe compiles but cannot be run
+# (cross-compiling, a noexec build directory), the version stays empty —
+# main.cc defines an empty-string fallback and skips the "Requires: glibc"
+# line in that case, so a missing define is never a build error.
 set(_glibc_probe_source
     "#include <gnu/libc-version.h>
      #include <stdio.h>
@@ -184,8 +191,20 @@ else()
     set(_demo_build_type "unspecified")
 endif()
 target_compile_definitions(demo PRIVATE DEMO_BUILD_TYPE="${_demo_build_type}")
-if(NOT _glibc_version STREQUAL "")
-    target_compile_definitions(demo PRIVATE DEMO_GLIBC_VERSION="${_glibc_version}")
-endif()
+# Defined unconditionally: an empty value means "glibc version unknown"
+# (non-glibc system, or the probe could not run — e.g. cross-compiling),
+# and main.cc's --version output skips the "Requires: glibc" line then.
+# Leaving it undefined on those platforms would rely on main.cc's fallback
+# to stay compilable; defining it here keeps one clear source of truth.
+target_compile_definitions(demo PRIVATE DEMO_GLIBC_VERSION="${_glibc_version}")
 
-target_compile_options(demo PRIVATE -Wall -Wextra)
+# Warnings for the demo. -Wall -Wextra are GCC/Clang flags; MSVC has its own
+# (/W4 etc.) and would treat the unknown flags as errors under /WX, so they
+# are only added for compilers that understand them. (The Windows CI job is
+# compile-only and passes today because MSVC warns-and-ignores rather than
+# failing, but gating explicitly is clearer and keeps /WX usable.)
+if(MSVC)
+    target_compile_options(demo PRIVATE /W4)
+else()
+    target_compile_options(demo PRIVATE -Wall -Wextra)
+endif()
