@@ -72,14 +72,24 @@ class Platform {
     int32_t height() const { return this->win_h_; }
 
     // Requests a swap interval (1 = vsync, 0 = uncapped). Returns false if
-    // the driver rejected it. A raw primitive: the policy of *when* to call
-    // it lives in Engine::apply_frame_limit(), not here.
+    // the driver rejected it; on rejection, last_swap_interval_error()
+    // carries the SDL error text for the caller's warning message. A raw
+    // primitive: the policy of *when* to call it lives in
+    // Engine::apply_frame_limit(), not here.
     bool set_swap_interval(int interval);
 
     // The swap interval the driver currently reports, or -1 if it cannot be
     // queried (which is also what some adaptive-vsync drivers report — see
     // Engine::apply_frame_limit() for how that is handled).
     int32_t query_swap_interval() const;
+
+    // The SDL error text from the most recent failed set_swap_interval()
+    // call (empty if the last call succeeded or none was made). SDL_GetError
+    // is only guaranteed valid until the next SDL call, so the text is
+    // copied here rather than handed out live.
+    const std::string &last_swap_interval_error() const {
+        return swap_interval_error_;
+    }
 
     // Presents the rendered frame (swaps the buffers).
     void present();
@@ -119,4 +129,9 @@ class Platform {
     // The initial values are also the window's creation size.
     int32_t win_w_ = 800;
     int32_t win_h_ = 600;
+
+    // The SDL error text from the most recent failed set_swap_interval()
+    // (see last_swap_interval_error()). Copied at failure time because
+    // SDL_GetError() is only valid until the next SDL call.
+    std::string swap_interval_error_;
 };

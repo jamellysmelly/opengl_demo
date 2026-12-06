@@ -107,8 +107,11 @@ void Engine::apply_frame_limit() {
         return;
     }
     if (!this->platform.set_swap_interval(want_vsync ? 1 : 0)) {
+        // Include the driver's reason: a bare "could not set" leaves the
+        // user with nothing to diagnose from.
         std::cerr << "Warning: could not set swap interval to "
-                  << (want_vsync ? 1 : 0) << "\n";
+                  << (want_vsync ? 1 : 0) << ": "
+                  << this->platform.last_swap_interval_error() << "\n";
         this->imgui_handler.frame_limit_set_failed = true;
         return;
     }
