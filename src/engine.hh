@@ -132,10 +132,11 @@ class Engine {
     // in render_one_frame() (the F1 action).
     void update_camera_first_person();
 
-    // Switches the camera's view mode (F1). Entering first-person snaps
-    // the view to the player's yaw (a smooth hand-off from the orbit);
-    // leaving it restores the orbit target. The pointer lock is managed
-    // per frame by update_camera_first_person(), not here.
+    // Switches the camera's view mode (F1). Entering first-person keeps the
+    // current yaw (the view direction carries over) and resets the pitch to
+    // the horizon; leaving it restores the orbit target (the origin). The
+    // pointer lock is managed per frame by update_camera_first_person(),
+    // not here.
     void toggle_view_mode();
 
     // True while the pointer lock is held for first-person mouse-look

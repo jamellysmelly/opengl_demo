@@ -40,8 +40,8 @@ is open — never a changelog.
   - **Reverses/absorbs:** the "Click-drag orbit camera" item below
     (superseded by this expanded entry — remove when done).
 
-  **In-flight state (2026-12-06, paused mid-slice-4 — owner priority
-  switch, not a problem):** decisions locked with the owner: **F1** toggles
+  **In-flight state (2026-12-06, slices 1–4 shipped — slice 5 + the
+  eyeball check remain):** decisions locked with the owner: **F1** toggles
   FPS, **left-drag** orbits, camera rides the player, slice-by-slice
   commits. Shipped: slice 1 camera reshape (`a9ea98f` — incl. the
   `Camera::Mode` enum, `clamp_parameters()`, pitch ±89°, distance 1.5..9,
@@ -49,21 +49,24 @@ is open — never a changelog.
   (`ea00a8a` — per-cycle `MouseState`: motion/wheel/left-button edges +
   `set_relative_mouse_mode()`), slice 3 orbit wiring (`29e845d` — drag +
   wheel, `WantCaptureMouse` gate, auto-rotate suppressed while dragging),
-  plus the black-screen sign fix (`476a4d5` — see the regression note
-  below). **Uncommitted in the tree:** the rest of slice 4 —
-  `InputAction::ToggleViewMode` (F1) in input.{hh,cc}, Engine's
-  `update_camera_first_person()` / `toggle_view_mode()` /
-  `apply_wheel_zoom()` + `pointer_lock_held_` + `mouse_dragging_`
-  (engine.{hh,cc}), wired into `render_one_frame()`. It builds clean and
-  `--selftest` PASSED, but the FPS path is **not yet eyeballed**: next
-  session, run the demo, press F1, verify mouse-look + pointer lock +
-  ImGui stays clickable (the trickiest bit), check WASD-walks-towards-
-  the-crosshair, then commit slice 4 and do slice 5 (README controls,
-  TODO cleanup, AGENTS.md history). **Verified convention (throwaway glm
-  check, 2026-12-06):** the player must face `rotation_y = -camera.yaw`
-  to match the view direction (dot 1.0; the opposite sign gives 0.17) —
-  the uncommitted engine.cc already carries the corrected sign; don't
-  "simplify" it back.
+  the black-screen sign fix (`476a4d5` — see the regression note below),
+  and slice 4 first-person (`615958e` — `InputAction::ToggleViewMode`
+  (F1), `update_camera_first_person()` (camera rides the player's head,
+  mouse-look, `rotation_y = -camera.yaw`), `toggle_view_mode()`,
+  `apply_wheel_zoom()` shared by both modes, pointer-lock policy gated
+  on `WantCaptureMouse`, `pointer_lock_held_`; plus `Input::pressed()` —
+  the press-edge query discrete actions need, because `down()` stays true
+  for the whole hold and a held F1/F5 would repeat every frame; F1 and F5
+  now use it). **Remaining:** (a) the FPS path is **not yet eyeballed** —
+  this environment has no display; on the owner's hardware run the demo,
+  press F1, verify mouse-look + pointer lock + ImGui stays clickable (the
+  trickiest bit), check WASD walks towards the screen's centre, and wheel
+  zoom pulls back behind the player; (b) slice 5 docs: README controls
+  done this session, TODO cleanup + AGENTS.md history when the eyeball
+  check passes. **Verified convention (throwaway glm check, 2026-12-06):**
+  the player must face `rotation_y = -camera.yaw` to match the view
+  direction (dot 1.0; the opposite sign gives 0.17) — engine.cc carries
+  the corrected sign; don't "simplify" it back.
 
 - **REGRESSION NOTE (fixed `476a4d5`, kept here as a lesson):** the
   camera reshape committed a model-view sign error

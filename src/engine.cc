@@ -363,9 +363,10 @@ void Engine::update_camera_first_person() {
 void Engine::toggle_view_mode() {
     if (this->camera.mode == Camera::Mode::Orbit) {
         this->camera.mode = Camera::Mode::FirstPerson;
-        // Snap the view to the player's facing so the hand-off is smooth
-        // (the per-frame follow in update_camera_first_person() keeps it
-        // there afterwards; the pitch resets to the horizon).
+        // Keep the current yaw (the view direction carries over from the
+        // orbit — a smooth hand-off) and reset the pitch to the horizon;
+        // the per-frame follow in update_camera_first_person() keeps the
+        // target on the player from here on.
         this->camera.pitch = 0.0f;
     } else {
         this->camera.mode = Camera::Mode::Orbit;

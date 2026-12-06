@@ -31,7 +31,8 @@
   a pickup blip and a win arpeggio, with a GUI volume slider.
 * Render a triangle, square or cube with per-vertex, solid, lit or
   textured shading.
-* Rotating camera with adjustable axis, angle and position.
+* Rotating camera with yaw/pitch/distance parameters, mouse-drag orbit,
+  and a first-person mode (F1) that rides the player.
 * Frame limiting: vsync (default) or a software FPS cap.
 * Fullscreen toggle (F11), close confirmation popup (ESC).
 
@@ -55,10 +56,13 @@ compile guards, not tested targets.
 * **WASD / arrows** – move the player cube (the game).
 * **Space** – jump (the game).
 * **R** – restart the game.
+* **F1** – toggle the camera between orbit and first person (mouse-look
+  with pointer lock; the wheel zooms in both modes).
 * **F5** – hot-reload the shaders and sounds from disk.
 * **ESC** – show the close confirmation popup.
 * **F11** – toggle fullscreen.
-* **Mouse / GUI** – everything else is driven from the ImGui windows.
+* **Mouse / GUI** – everything else is driven from the ImGui windows
+  (left-drag orbits the camera in orbit mode).
 * **Gamepad** – navigate the GUI (handled by ImGui's SDL3 backend).
 
 ## Command line:
