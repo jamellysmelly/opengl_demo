@@ -29,13 +29,17 @@ not a changelog.
 
 ## Phase 6 — engine/library split (planned, not started)
 
-> **Current focus is game features, not this split.** The four game-feel
-> additions decided 2026-12-06 (rotating collectibles, textured grid floor,
-> click-drag orbit camera, full gamepad + unified bindings) are the active
-> work and are tracked — with their design decisions and in-flight state —
-> in `TODO.md`'s In-focus section, per the freshness rule. They are
-> feature-tier, so they do not get a ROADMAP section; this split stays the
-> next *structural* phase, to be picked up after the features land.
+> **Current focus is camera work + game features, not this split.** The
+> camera feature in flight (click-drag orbit + FPS/third-person modes on a
+> yaw/pitch/distance reshape — 2026-12-06) and the remaining game-feel
+> additions decided 2026-12-06 (textured grid floor ✓, full gamepad +
+> unified bindings) are the active work and are tracked — with their design
+> decisions and in-flight state — in `TODO.md`'s In-focus section, per the
+> freshness rule. They are feature-tier, so they do not get a ROADMAP
+> section; this split stays the next *structural* phase, to be picked up
+> after the features land. (The camera reshape is the one with structural
+> reach — Camera, the GUI, and the selftest all change — but it is still
+> feature-tier: no layer moves.)
 
 Split the single `demo` executable into an `engine` static library plus a
 `game` executable: the platform/renderer/scene/camera/input/audio/ImGui

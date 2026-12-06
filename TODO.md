@@ -11,15 +11,40 @@ is open — never a changelog.
 
 ## In focus
 
+- **Camera: click-drag orbit + FPS/third-person modes** (in focus
+  2026-12-06; design decided with the owner, to be executed and removed
+  as it lands — lifecycle rule). Camera is reshaped from
+  axis+angle+translation to **yaw / pitch / distance** (`T · Rx(pitch) ·
+  Ry(yaw)`), so orbit, auto-rotate, and mouse-look all speak one language;
+  the GUI Camera window's axis buttons/angle slider become yaw/pitch/
+  distance controls; the selftest's axis usage follows. Two view modes
+  toggled in-game (key binding to pick — F1 or C, decide when implementing):
+  - **Orbit (default):** mouse drag turns the view (yaw + pitch, clamped
+    so it cannot flip over); mouse wheel zooms distance. Surface mouse
+    motion/buttons/wheel in `Platform` (it owns the poll loop and F11);
+    gate on `ImGui::GetIO().WantCaptureMouse` so a GUI drag does not also
+    spin the camera; auto-rotate suppresses while dragging (and while the
+    mode is FPS).
+  - **FPS (first-person, on the player):** the camera rides the player
+    cube's head looking along its yaw; mouse-look sets the view yaw/pitch
+    (clamped); WASD already moves the player (physics layer — unchanged),
+    so the collect-the-ring game becomes playable in first person. Mouse
+    look needs **pointer lock** (`SDL_SetRelativeMouseMode`, owned by
+    Platform) released whenever the GUI has focus (`WantCaptureMouse`), or
+    ImGui becomes unclickable — the trickiest bit; build and test it first
+    in this feature. Wheel still zooms (pulls the camera back behind the
+    player = third-person view at larger distances; one distance parameter
+    covers both — decide the exact blend rule when implementing).
+  - Pure math stays pure: Camera keeps no SDL/GL knowledge; the Engine
+    wires Platform's mouse state into it (same shape as Input).
+  - **Reverses/absorbs:** the "Click-drag orbit camera" item below
+    (superseded by this expanded entry — remove when done).
+
 - **Game features (decided 2026-12-06):** small game-feel additions on top
   of the proving game. Design decisions settled with the owner; executed and
   removed from this file as each lands (lifecycle rule).
-  - **Click-drag orbit camera** — mouse drag turns the view (orbit, not
-    FPS). Surface mouse motion/buttons in `Platform` (it owns the poll loop
-    and F11); drive the camera's yaw (existing `current_rotate_angle`) plus
-    a new pitch axis. Gate on `ImGui::GetIO().WantCaptureMouse` so a GUI
-    drag does not also spin the camera; auto-rotate suppresses while
-    dragging.
+  - ~~**Click-drag orbit camera**~~ — superseded by the camera entry above
+    (merged into it 2026-12-06); removed when that lands.
   - **Full gamepad support + unified bindings** — every action (current and
     future) binds on keyboard *and* gamepad. Refactor `Input`'s binding
     table so each `InputAction` maps to a list of bindings (scancode *or*
@@ -28,7 +53,9 @@ is open — never a changelog.
     comment), open the first gamepad, handle connect/disconnect. Add an
     analog move axis (left stick, deadzoned) feeding `move_direction()`;
     right stick → camera orbit. Same ImGui `WantCaptureGame` gate. Reverses
-    the "gamepad deferred" decision below (removed when this lands).
+    the "gamepad deferred" decision below (removed when this lands). Note:
+    the camera reshape above changes what "right stick → camera orbit"
+    targets (yaw/pitch, not axis+angle).
 
 - **Phase 6: engine/library split** (decision 2026-12-06, plan in
   ROADMAP.md): split `demo` into an `engine` library + `game` executable so
