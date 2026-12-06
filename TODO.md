@@ -26,8 +26,8 @@ is open — never a changelog.
   (`cmake/deps.cmake` + `scripts/update_deps.py` + the `check-deps` CI
   job). New deps follow the same rule.
 - **Versioning:** bump the milestone version (tag + GitHub release) at each
-  phase boundary. v0.2.0 is tagged and released; v0.3.0 is tagged locally;
-  v0.4.0/v0.5.0 exist only as CMake versions.
+  phase boundary. v0.5.0 is the current tag (the game milestone: proving
+  game, physics, camera, audio, hot-reload); earlier: v0.2.0/v0.2.1/v0.3.0.
 
 ## In focus
 
