@@ -73,20 +73,14 @@ is open — never a changelog.
    don't flip it back; Input and Camera stay pure). The owner ran the
    demo on GNOME successfully (the Xwayland-cookie fix, dotfiles
    `20d8287` — see AGENTS.md gotchas) and the 12-04 video shows orbit +
-   FPS both working. **Remaining:** (a) the owner's *interactive*
-   feel-check — F1 toggle, mouse-look, GUI clickability, WASD-now-
-   camera-relative in both modes, wheel chase view; (b) **visual-bug
-   discussion (owner: "lets fix some of the visual bugs — discuss")** —
-   candidates spotted in the 12-04 video, undecided, discuss with the
-   owner before doing any: the checkerboard on the *cubes* is very loud
-   (the textured shader is the default and every entity samples the
-   checkerboard × base colour — the floor grid reads well but the cubes
-   are noise; options: a per-entity UV scale, a plain-colour path for
-   cubes, fewer checker squares); the top face of the player cube shows
-   a striped pattern in some frames (checker + NEAREST at a shallow
-   angle); the floor grid lines alias badly at distance (NEAREST, no
-   mipmaps — mipmaps or LINEAR filtering would help); the black sky is
-   flat (a gradient or fog would ground the scene). Everything
+   FPS both working. **Remaining:** the owner's *interactive* feel-check
+   — F1 toggle, mouse-look, GUI clickability, WASD-now-camera-relative
+   in both modes, wheel chase view. The visual-bug discussion is
+   settled and shipped (2026-12-06): the checkerboard is softened
+   (`138caf3`), mipmaps + a linear min filter kill the grazing-angle
+   aliasing (`caa50c4`), and a sky gradient pass grounds the scene
+   (`e8c79a4`); all three verified with the framebuffer dump probe.
+   Everything
    verifiable headlessly has been done (framebuffer probe: first-person +
    chase views render correctly, facing dot 1.0, toggle hand-off state
    correct; lock probe: SDL relative mode engages). **Verified
@@ -94,9 +88,7 @@ is open — never a changelog.
   the player must face `rotation_y = -camera.yaw` to match the view
   direction (dot 1.0; the opposite sign gives 0.36) — engine.cc carries
   the corrected sign; don't "simplify" it back. When the interactive
-  check passes and the visual-bug discussion is settled (fixes done or
-  explicitly deferred): remove this entry (feature done), update
-  AGENTS.md.
+  check passes: remove this entry (feature done), update AGENTS.md.
 
 - **REGRESSION NOTE (fixed `476a4d5`, kept here as a lesson):** the
   camera reshape committed a model-view sign error
