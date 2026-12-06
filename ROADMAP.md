@@ -48,7 +48,7 @@ plan above: ImGuiHandler does *not* keep an `Engine&` — it takes
 and `should_run` as an out-pointer, so the tools layer has no dependency on
 the orchestrator at all (the Phase 3 decoupling work is already subsumed).
 
-### Phase 2 — Assets + lighting
+### Phase 2 — Assets + lighting  ✓ done (`3d482eb`)
 
 Directional + ambient lighting, materials, and a texture pipeline in the
 renderer. Shaders moved from C++ strings to files on disk with a clear
@@ -63,6 +63,12 @@ Decision: the texture pipeline ships with a **procedurally generated**
 sample texture (no new dependency); loading real image files (stb
 SHA-pinned, or a hand-rolled PNG loader) is a later explicit decision —
 tracked in TODO.md.
+
+Result (2026-12-05/06): all criteria met, in three slices — shaders to
+disk (`2d6f7dc`), lighting + normals (`1cc2df6`, which also fixed
+inconsistent winding in the old vertex tables), procedural textures +
+materials (`3d482eb`). Selftest covers every polygon/shader/axis
+combination; zero warnings throughout.
 
 ### Phase 3 — Scene + entities
 

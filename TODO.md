@@ -11,42 +11,9 @@ is open — never a changelog.
 
 ## In focus
 
-- **Phase 2 — assets + lighting** (the ROADMAP.md milestone; scope below).
-  Decided 2026-12-05: slice order **shaders → lighting → textures +
-  materials**; asset resolution **exe-dir first, build-time source-tree
-  fallback**; texture loader **stb_image** (nothings/stb), pinned like the
-  other deps. Ground rules: readability first, zero-warning builds,
-  rebuild + `--selftest` after every change, commit early and often.
-
-  - [x] **Slice 1 — shaders to disk.** Landed in `2d6f7dc`: `shaders/`
-    directory with the two existing programs as `.vert`/`.frag` files;
-    `#version 430 core` inside each file; `src/shaders.{hh,cc}` resolves
-    `<exe-dir>/shaders/` first, then `DEMO_SHADERS_DIR` (baked by CMake);
-    missing file throws naming every path tried; CMake copies `shaders/`
-    next to the binary (POST_BUILD). Verified: zero warnings, selftest
-    PASSED, missing-file path exits 1. Gotcha found: SDL3's
-    `SDL_GetBasePath()` returns SDL's internal cache — never `SDL_free()`
-    it (verified against SDL_filesystem.c in the pinned 3.4.22 source).
-  - [x] **Slice 2 — lighting.** Landed in `1cc2df6`: vertex layout grew
-    normals (pos+normal+colour, 36 B/vertex, attribute locations 0/1/2;
-    unlit shaders ignore the normal attribute); `lit` shader (per-fragment
-    Lambert, directional + ambient, uniforms per draw); `Camera::
-    model_view()` exposes the matrix normals are transformed by (no scale
-    in the model transform, so no inverse-transpose); GUI lighting
-    controls in the Colour window + "Lit shader" button; selftest covers
-    the lit path. Bonus fix: the old vertex tables had inconsistent
-    winding (triangle clockwise = back-facing; cube "front" wound along
-    -x) — invisible with culling off, fatal for lighting; tables
-    regenerated with verified CCW winding + per-face normals.
-  - [ ] **Slice 3 — textures + materials (procedural, no new deps).**
-    Decision 2026-12-05: no image-file loading in this phase — no image
-    library ships versioned releases (stb/lodepng have no tags), so the
-    pinned-tarball policy cannot cover them; file loading is a later
-    explicit decision (ROADMAP.md notes the deferral). Scope: UVs in the
-    vertex data; `Material` (base colour + optional texture); textured
-    shader; Renderer texture upload + caching; a procedurally generated
-    sample texture (checkerboard) uploaded as a GL texture; GUI toggle
-    texture on/off; selftest covers the textured path.
+_(Nothing in progress — the list is empty by definition; if this section
+ever holds more than one topic, one of them should be finished or
+parked.)_
 
 ## Known limitations (accepted, recorded so nobody "fixes" them by accident)
 
