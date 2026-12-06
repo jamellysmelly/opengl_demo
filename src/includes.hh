@@ -66,7 +66,7 @@ extern "C" {
 // version has exactly one source of truth. The fallback keeps this file
 // compilable outside the CMake build; keep it in sync when bumping manually.
 #ifndef DEMO_VERSION_STRING
-#define DEMO_VERSION_STRING "OpenGL Demo v0.2.0"
+#define DEMO_VERSION_STRING "OpenGL Demo v0.2.1"
 #endif
 inline constexpr std::string_view demo_version = DEMO_VERSION_STRING;
 
