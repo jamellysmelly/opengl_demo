@@ -15,8 +15,7 @@ something.
   vendor source trees into the repository. Add a pin line for a new
   dependency (URL + sha256), or extend `scripts/update_deps.py` if it can be
   pulled from a GitHub release.
-* Follow the existing naming and formatting. There is a `.clang-format` in the
-  root — format your changes with it.
+* Follow the existing naming and formatting.
 
 ## Commenting
 

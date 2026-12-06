@@ -41,10 +41,7 @@ struct MeshData {
 class Polygon {
   public:
     // Interleaved (position, colour) triangle data. The tables below are
-    // hand-aligned into readable columns; clang-format off keeps its
-    // re-alignment/reflow from destroying that (the cube table in particular
-    // becomes unreadable when wrapped).
-    // clang-format off
+    // hand-aligned into readable columns; keep them that way.
     static constexpr float triangle_vertices[18] = {
         // Position         // Colour
         0.5f,  0.5f,  0.0f, 1.0f, 0.0f, 0.0f, // Top right
@@ -103,7 +100,6 @@ class Polygon {
         -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
         0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f
     };
-    // clang-format on
 
     // Returns the mesh data for the current polygon type.
     const MeshData &current_mesh() const;
