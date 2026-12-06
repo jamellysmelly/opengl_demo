@@ -244,7 +244,12 @@ void ImGuiHandler::present_main_window(Engine *engine) {
     // Show the state the driver is actually using, so it is obvious whether
     // the requested mode took effect.
     int32_t swap = engine->current_swap_interval();
-    if (swap > 0) {
+    if (engine->frame_limit_set_failed()) {
+        // The driver refused to change the swap interval at all: say so,
+        // rather than silently showing a state we never managed to set.
+        ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f),
+                           "Vsync: could not set (driver rejected it)");
+    } else if (swap > 0) {
         ImGui::Text("Vsync: on (driver swap interval = %d)", swap);
     } else if (swap == 0) {
         ImGui::Text("Vsync: off (uncapped)");

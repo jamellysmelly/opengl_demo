@@ -100,15 +100,20 @@ static std::string platform_id() {
 static void print_version() {
     std::cout << demo_version << std::endl;
     // The build date, xmrig-style, formatted rather than raw __DATE__
-    // ("Dec  5 2026" has a double space before single-digit days).
+    // ("Dec  5 2026" has a double space before single-digit days). If a
+    // compiler ever emits a date this parser cannot read, fall back to the
+    // raw string rather than printing a bogus zeroed date.
     std::tm build_time{};
     std::istringstream date_stream(__DATE__);
     date_stream >> std::get_time(&build_time, "%b %d %Y");
-    char build_date[32];
-    std::strftime(build_date, sizeof(build_date), "%b %e %Y", &build_time);
+    char build_date[32] = {};
+    if (!date_stream.fail()) {
+        std::strftime(build_date, sizeof(build_date), "%b %e %Y", &build_time);
+    }
     std::cout << "Built with: " << compiler_id() << " (" << cpp_standard()
               << ", " << DEMO_BUILD_TYPE << ") on " << platform_id()
-              << " built " << build_date << std::endl;
+              << " built " << (build_date[0] != '\0' ? build_date : __DATE__)
+              << std::endl;
 #ifdef __GLIBC__
     // The glibc version this binary was built against (baked in by CMake)
     // is the minimum its target machine must have: a binary runs only on

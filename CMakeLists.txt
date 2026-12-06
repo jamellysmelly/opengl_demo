@@ -124,6 +124,10 @@ target_include_directories(glm INTERFACE ${glm_SOURCE_DIR})
 # ship a CMakeLists.txt, so we fetch the sources (without configuring them)
 # and compile them directly.
 FetchContent_Populate(imgui)
+# imgui_demo.cpp is included on purpose even though the demo never opens
+# ImGui's own demo windows: it is readable reference code for anyone
+# learning Dear ImGui, and it costs a few KB in the static library. Drop
+# the line if binary size ever matters more than that.
 add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp
     ${imgui_SOURCE_DIR}/imgui_draw.cpp

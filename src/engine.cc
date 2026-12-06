@@ -203,6 +203,11 @@ void Engine::apply_frame_limit() {
     // instead of assuming one. The driver can start out uncapped even
     // though we want vsync (that assumption is what left startup running
     // uncapped with the checkbox ticked).
+    //
+    // A query that fails leaves current == -1 (unknown), which is treated
+    // as "not vsync" here: the worst case is one redundant
+    // SDL_GL_SetSwapInterval call below, which either succeeds (good) or
+    // sets frame_limit_set_failed_ (which the GUI reports).
     if (!this->frame_limit_applied) {
         int current = -1;
         SDL_GL_GetSwapInterval(&current);
