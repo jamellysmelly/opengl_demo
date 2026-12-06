@@ -121,18 +121,32 @@ void Engine::render_one_frame() {
     // The fixed frame order: input, fixed update, state, 3D scene, GUI,
     // present.
     Platform::Event event = this->platform.poll_events();
-    if (event == Platform::Event::Quit) {
-        this->should_run = false;
-    } else if (event == Platform::Event::Escape) {
-        this->imgui_handler.show_close_game_popup = true;
-    }
 
     // Sample the keyboard and gamepad after the event poll (a key or
     // button released in this frame's events is already gone from the state
-    // array) and before the simulation reads it. The Platform owns the pad
-    // handle (platform.hh); a null pad is fine — the keyboard drives
+    // array) and before anything reads the actions. The Platform owns the
+    // pad handle (platform.hh); a null pad is fine — the keyboard drives
     // everything alone.
     this->input.update(this->platform.gamepad());
+
+    if (event == Platform::Event::Quit) {
+        this->should_run = false;
+    }
+
+    // The quit menu toggles on Escape (the keyboard path, a Platform event)
+    // *or* the pad's Start button (the polled QuitMenu action). Both land on
+    // the same flag, and the menu pauses the simulation while it is open
+    // (see advance_simulation()). The Escape event is handled here, after
+    // input.update(), so the pad's Start press is sampled first: reading
+    // pressed() before the sample would use last frame's state and could
+    // fire the toggle twice for one press (open, then instantly close).
+    // pressed(), not down(): one open/close per press, and a held button
+    // does not flicker the menu every frame.
+    if (event == Platform::Event::Escape ||
+        this->input.pressed(InputAction::QuitMenu)) {
+        this->imgui_handler.show_close_game_popup =
+            !this->imgui_handler.show_close_game_popup;
+    }
 
     // Asset hot-reload (F5): re-read the shader and sound files from
     // disk. Both reloads are failure-tolerant (a broken edit keeps the
@@ -252,6 +266,17 @@ void Engine::advance_simulation() {
     // a near-zero dt simply means the look does not move that frame, which
     // is correct.
     this->last_frame_dt_s = static_cast<float>(frame_s);
+
+    // The quit menu pauses the game: no fixed steps run while it is open
+    // (the frame keeps rendering — the menu draws over a frozen scene), and
+    // the accumulated time is held instead of simulated. `last` was updated
+    // above, so the pause wall-clock time is simply dropped; on close the
+    // accumulator is still under one step and the simulation resumes from
+    // exactly where it froze — no catch-up burst.
+    if (this->imgui_handler.show_close_game_popup) {
+        this->interpolation_alpha = 0.0f;
+        return;
+    }
 
     // A wildly long frame (first frame after a breakpoint, a suspended
     // laptop) would ask for thousands of steps; the cap makes the

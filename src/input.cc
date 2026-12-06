@@ -66,7 +66,7 @@ void Input::update(SDL_Gamepad *gamepad) {
                                         gamepad, SDL_GAMEPAD_AXIS_RIGHTY)));
     }
 
-    for (int i = 0; i <= static_cast<int>(InputAction::ToggleGui); ++i) {
+    for (int i = 0; i <= static_cast<int>(InputAction::QuitMenu); ++i) {
         // An action is down while *any* of its bindings is active — the
         // keyboard's scancodes and the pad's buttons OR together, so either
         // device alone drives every action (see input.hh).

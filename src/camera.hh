@@ -56,9 +56,9 @@ class Camera {
     // switch and feeds the mode-specific state (the player's head position
     // in FirstPerson) in each frame.
     enum class Mode {
-        Orbit,       // the default: the camera orbits its target
-        FirstPerson, // the camera rides the player (the Engine sets the
-                     // target and yaw every frame)
+        Orbit,       // the camera orbits its target (F1 switches to it)
+        FirstPerson, // the default: the camera rides the player (the Engine
+                     // sets the target and yaw every frame)
     };
 
     // The camera's three adjustable parameters (all edited from the GUI):
@@ -81,7 +81,9 @@ class Camera {
     glm::vec3 target = glm::vec3(0.0f);
 
     // The current view mode (see Mode). The Engine owns the switching.
-    Mode mode = Mode::Orbit;
+    // First-person is the default: the game is played from the player's
+    // eyes, and F1 (or the pad's Y) switches to the orbit view when wanted.
+    Mode mode = Mode::FirstPerson;
 
     // Recomputes the MVP matrix for the current window size and returns it
     // (the Renderer uploads it). Advances the yaw if auto_rotate is on.

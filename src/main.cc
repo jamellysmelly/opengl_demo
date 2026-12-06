@@ -559,10 +559,13 @@ static int run_selftest() {
         return 1;
     }
 
-    // 5. Exercise the close-confirmation popup code path without actually
-    //    quitting, then quit cleanly.
+    // 5. Exercise the quit-menu code path (open -> the frame renders with
+    //    the simulation paused -> close) without actually quitting, then
+    //    quit cleanly.
     demo->imgui_handler.show_close_game_popup = true;
-    render_one_frame(demo.get());
+    render_one_frame(demo.get()); // paused frame with the menu up
+    demo->imgui_handler.show_close_game_popup = false;
+    render_one_frame(demo.get()); // resumes
     demo->should_run = false;
 
     // Dropping `demo` here runs ~Engine(), which tears down ImGui, the GL

@@ -25,9 +25,12 @@
 // the single place controls are defined. Every action binds on keyboard
 // *and* gamepad: the keyboard binds scancodes (WASD, arrows, the function
 // keys), the pad binds Xbox-layout buttons (A jumps, B restarts, X toggles
-// the GUI, Y the view mode, Start reloads, the D-pad walks), and an action
-// is down while any of its bindings is active — so either device alone
-// drives every action, and both together simply OR. Pure state: no GL, no
+// the GUI, Y the view mode, Start the quit menu, the D-pad walks), and an
+// action is down while any of its bindings is active — so either device
+// alone drives every action, and both together simply OR. Escape is the one
+// exception: the keyboard's quit key arrives as a Platform *event* (the
+// Engine toggles the quit menu on it directly), while the pad's Start binds
+// here like every other button. Pure state: no GL, no
 // Engine knowledge, no SDL events (the keyboard is polled with
 // SDL_GetKeyboardState, the pad with SDL_GetGamepadButton — the right tools
 // for held movement; ImGui sees the events separately through the
@@ -54,6 +57,7 @@ enum class InputAction {
     ReloadAssets,
     ToggleViewMode, // F1: orbit <-> first person (the camera's modes)
     ToggleGui,      // F2: show/hide the whole GUI (hidden at startup)
+    QuitMenu,       // Escape / pad Start: the quit menu (which pauses the game)
 };
 
 class Input {
@@ -125,22 +129,27 @@ class Input {
     // and the arrows are both bound so either hand position works. The
     // array is parallel to InputAction (one row per action; -1 = unbound).
     static constexpr SDL_Scancode keys[][2] = {
-        {SDL_SCANCODE_W, SDL_SCANCODE_UP},     // MoveForward
-        {SDL_SCANCODE_S, SDL_SCANCODE_DOWN},   // MoveBack
-        {SDL_SCANCODE_A, SDL_SCANCODE_LEFT},   // MoveLeft
-        {SDL_SCANCODE_D, SDL_SCANCODE_RIGHT},  // MoveRight
+        {SDL_SCANCODE_W, SDL_SCANCODE_UP},   // MoveForward
+        {SDL_SCANCODE_S, SDL_SCANCODE_DOWN}, // MoveBack
+        {SDL_SCANCODE_A, SDL_SCANCODE_LEFT}, // MoveLeft
+        {SDL_SCANCODE_D, SDL_SCANCODE_RIGHT}, // MoveRight
         {SDL_SCANCODE_R, SDL_SCANCODE_UNKNOWN}, // Restart
         {SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN}, // Jump
         {SDL_SCANCODE_F5, SDL_SCANCODE_UNKNOWN}, // ReloadAssets
         {SDL_SCANCODE_F1, SDL_SCANCODE_UNKNOWN}, // ToggleViewMode
         {SDL_SCANCODE_F2, SDL_SCANCODE_UNKNOWN}, // ToggleGui
+        {SDL_SCANCODE_UNKNOWN,
+         SDL_SCANCODE_UNKNOWN}, // QuitMenu: Escape arrives as a Platform
+                                // event (SDL's key state is not events);
+                                // only the pad's Start binds here
     };
 
     // The bound gamepad buttons per action (the pad half of the binding
     // table), the Xbox layout: A jumps, B restarts, X toggles the GUI, Y
-    // toggles the view mode, Start reloads assets, and the D-pad walks.
-    // Parallel to InputAction, like keys[]; SDL_GAMEPAD_BUTTON_INVALID
-    // (-1) = unbound. Every action the keyboard has, the pad has too.
+    // toggles the view mode, Start opens the quit menu, and the D-pad
+    // walks. Parallel to InputAction, like keys[];
+    // SDL_GAMEPAD_BUTTON_INVALID (-1) = unbound. Every action the keyboard
+    // has, the pad has too.
     static constexpr SDL_GamepadButton buttons[][2] = {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_INVALID},
         {SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_INVALID},
@@ -148,18 +157,17 @@ class Input {
         {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_INVALID},
         {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_INVALID}, // B: restart
         {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_INVALID}, // A: jump
-        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_INVALID},
+        {SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_INVALID}, // Start: quit menu
         {SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_INVALID}, // Y: view
         {SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_INVALID}, // X: GUI
     };
 
     // The current state of each action, one bool per enum value, refreshed
     // by update().
-    bool states_[static_cast<int>(InputAction::ToggleGui) + 1] = {};
+    bool states_[static_cast<int>(InputAction::QuitMenu) + 1] = {};
 
     // The previous cycle's states, for pressed()'s press-edge detection.
-    bool previous_states_[static_cast<int>(InputAction::ToggleGui) +
-                          1] = {};
+    bool previous_states_[static_cast<int>(InputAction::QuitMenu) + 1] = {};
 
     // The right stick, deadzoned and normalized (see look_vector()).
     glm::vec2 look_{};

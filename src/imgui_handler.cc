@@ -112,31 +112,34 @@ void ImGuiHandler::present_close_game_popup(bool *should_run) {
 
     if (ImGui::BeginPopupModal("Close game?", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("Quit the demo?");
+        ImGui::Text("Quit to desktop? (the game is paused)");
         ImGui::Separator();
 
-        if (ImGui::Button("OK", ImVec2(120, 0))) {
+        if (ImGui::Button("Resume", ImVec2(120, 0))) {
             // Close the popup explicitly rather than relying on the
             // IsPopupOpen check below to notice it went away: that check
             // depends on ImGui's internal frame ordering, and closing here
-            // makes the intent explicit in both branches.
+            // makes the intent explicit in both branches. The game resumes
+            // with the popup closing (Engine::advance_simulation() is gated
+            // on this flag).
             ImGui::CloseCurrentPopup();
-            *should_run = false;
         }
-        // OK gets the initial focus so Enter/keyboard navigation confirms
-        // it (the safer default for a "really quit?" popup).
+        // Resume gets the initial focus so Enter/keyboard navigation
+        // dismisses the popup (the safer default: a stray confirm must not
+        // quit the game).
         ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
-        if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+        if (ImGui::Button("Quit", ImVec2(120, 0))) {
             ImGui::CloseCurrentPopup();
+            *should_run = false;
         }
         ImGui::EndPopup();
     }
 
     // If the popup was dismissed by any other means (background click, the
     // window manager's close), reset the flag so it only reopens on the
-    // next escape press. The OK/Cancel buttons close the popup themselves
-    // above, so this is the fallback path, not the primary one.
+    // next Escape/Start press. The Resume/Quit buttons close the popup
+    // themselves above, so this is the fallback path, not the primary one.
     if (!ImGui::IsPopupOpen("Close game?")) {
         this->show_close_game_popup = false;
     }
@@ -454,9 +457,12 @@ void ImGuiHandler::present_imgui(const SceneView &scene, bool *should_run) {
     ImGui::NewFrame();
 
     // The close-confirmation popup draws even when the GUI is hidden: the
-    // player presses Escape to quit, and that must work from a hidden GUI
-    // (the flag is set by the Engine's Escape handling, independent of the
-    // GUI). It is the one window not gated on gui_visible.
+    // player presses Escape (or the pad's Start) to quit, and that must
+    // work from a hidden GUI (the flag is set by the Engine's input
+    // handling, independent of the GUI). It is the one window not gated on
+    // gui_visible. While it is open the simulation is paused (see
+    // Engine::advance_simulation()); the popup's Resume (or Escape/Start
+    // again) closes it and the game resumes.
     if (this->show_close_game_popup) {
         this->present_close_game_popup(should_run);
     }

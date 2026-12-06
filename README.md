@@ -29,8 +29,8 @@
   a pickup blip and a win arpeggio, with a GUI volume slider.
 * Render a triangle, square or cube with per-vertex, solid, lit or
   textured shading, over a sky-gradient pass with mipmapped textures.
-* Camera: yaw/pitch/distance orbit, mouse-drag orbit, wheel zoom, and a
-  first-person mode (F1) that rides the player.
+* Camera: first-person by default (F1 toggles the orbit view), with
+  yaw/pitch/distance orbit, mouse-drag orbit, and wheel zoom.
 * Frame limiting: vsync (default) or a software FPS cap.
 * Fullscreen toggle (F11), close confirmation popup (ESC).
 
@@ -59,10 +59,10 @@ the game, and both together simply combine.
 | Move | WASD / arrows | Left stick (analog) / D-pad |
 | Jump | Space | A |
 | Restart | R | B |
-| Toggle camera mode | F1 | Y |
+| Toggle camera mode (first-person default) | F1 | Y |
 | Show/hide GUI | F2 | X |
-| Hot-reload assets | F5 | Start |
-| Close confirmation | ESC | — |
+| Hot-reload assets | F5 | — |
+| Quit menu (pauses the game) | ESC | Start |
 | Fullscreen | F11 | — |
 
 * **Mouse** – left-drag orbits the camera (orbit mode); mouse-look with
