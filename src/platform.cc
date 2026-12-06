@@ -95,7 +95,16 @@ void Platform::update_window_size() {
 }
 
 bool Platform::set_swap_interval(int interval) {
-    return SDL_GL_SetSwapInterval(interval) != 0;
+    if (SDL_GL_SetSwapInterval(interval)) {
+        // Clear any stale error from a previous failed attempt: the caller
+        // pairs this false/true result with last_swap_interval_error().
+        this->swap_interval_error_.clear();
+        return true;
+    }
+    // SDL_GetError() is only guaranteed valid until the next SDL call, so
+    // copy the text now (the caller reads it after this returns).
+    this->swap_interval_error_ = SDL_GetError();
+    return false;
 }
 
 int32_t Platform::query_swap_interval() const {
