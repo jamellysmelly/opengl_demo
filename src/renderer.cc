@@ -47,9 +47,11 @@ void Renderer::init() {
 
     // Compile and link the shader programs from their files on disk (the
     // shaders/ directory; see shaders.hh for the resolution order), then
-    // default to the vertex-colour one.
+    // default to the textured one: the game level's floor is a grid texture
+    // (see Scene::build_game_level()), and the vertex-colour path draws it
+    // as a flat gradient — the grid only reads under the textured shader.
     this->reload_shaders();
-    this->current_shader = &this->vertex_colour_shader;
+    this->current_shader = &this->textured_shader;
 
     // Generate the procedural textures (the checkerboard sample and the
     // floor grid — see texture.hh) and upload them once. The textured

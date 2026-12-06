@@ -144,6 +144,12 @@ void Scene::build_game_level() {
     player.translation = glm::vec3(0.0f, 0.0f, 0.0f);
     player.scale = 1.0f;
     player.solid_colour = glm::vec4(0.2f, 0.6f, 1.0f, 1.0f);
+    // The same colour on the material's base too: the textured shader is
+    // the default (the floor's grid only reads under it — see
+    // Renderer::init()), and it samples the checkerboard times the base
+    // colour, ignoring solid_colour. Setting both keeps the player's
+    // identity on either shader path.
+    player.material.base_colour = glm::vec3(0.2f, 0.6f, 1.0f);
     this->add(player);
 
     // The arena floor: a large grid-textured plane so the player is not
@@ -185,6 +191,9 @@ void Scene::build_game_level() {
         collectible.rotation_y = angle;
         collectible.scale = 0.4f;
         collectible.solid_colour = glm::vec4(1.0f, 0.8f, 0.2f, 1.0f);
+        // The same colour on the material's base (see the player's): the
+        // gold identity must survive the textured shader's default path.
+        collectible.material.base_colour = glm::vec3(1.0f, 0.8f, 0.2f);
         this->add(collectible);
     }
 
