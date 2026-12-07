@@ -2,8 +2,9 @@
 
 Open work only: what is in flight, what is planned next, and what is
 deliberately not done. Fixed findings live in `git log`; a topic leaves
-this file when it lands. (Reset 2026-12-06 after the gamepad milestone —
-topics will be re-populated from a code review.)
+this file when it lands. (Reset 2026-12-06 after the gamepad milestone;
+re-populated 2026-12-06 from the quick code review — findings 1-8
+below are its open items.)
 
 ## Project direction (standing decisions)
 
@@ -25,8 +26,52 @@ topics will be re-populated from a code review.)
 
 ## In focus
 
+- **Code-review findings (2026-12-06, quick pass).** Verified against
+  the tree at `dbcfafd`; each is its own small commit.
+
+  1. **`Scene::interpolate()` is a no-op** (`entity.cc`): the blend is
+     written to `translation` and then restored *before* the renderer
+     reads it (`engine.cc` order: interpolate → draw_scene), so the
+     render always draws the exact simulated position and
+     `previous_translation` is never observed. At 144 Hz render vs 60 Hz
+     sim that is visible judder. Fix: split the pass — blend before the
+     draw, restore after it (or pass the blend into the draw and leave
+     `translation` untouched). Wrong since `4abb5e6`.
+  2. **Held keys auto-repeat through the event path** (`platform.cc`):
+     Escape and F11 act on every `SDL_EVENT_KEY_DOWN`, including OS
+     auto-repeat (`event.key.repeat` is never read anywhere). Holding
+     Escape strobes the quit menu; holding F11 thrashes fullscreen.
+     Fix: gate both on `!event.key.repeat` — the same pressed()-not-
+     down() discipline `e0929c6` applied to the pad's Start.
+  3. **Held Restart rebuilds the level every fixed step** (`game.cc`):
+     `down(Restart)` → `start()` → full `build_game_level()` 60×/s while
+     held, pinning the player at spawn. Use `pressed()` like every
+     other discrete action.
+  4. **The pad-gate comment overclaims** (`input.hh` header): it says
+     the Engine gates the game's pad use on `io.NavActive`, but only
+     the right-stick look is gated — with the GUI focused, the D-pad
+     walks the player *and* navigates the GUI at once. Either gate the
+     button actions on NavActive too, or correct the comment to describe
+     what is actually gated.
+  5. **`Body::dynamic` is write-only** (`entity.hh`/`game.cc`): set on
+     the player, documented as "only the moving ones ... get stepped",
+     but `physics_step()` never reads it. Delete the field or make the
+     step honour it.
+  6. **Hardcoded vertex stride** (`renderer.cc`): `vertex_count * 44`
+     next to `11 * sizeof(float)` strides — one named constant
+     (`vertex_stride_bytes`) so a layout change cannot desync them.
+  7. **`advance_simulation()`'s `last` is a function-local static**
+     (`engine.cc`): hidden state that survives across Engine
+     instances. Harmless with one Engine per process; make it a member.
+  8. **Misc nits**: TODO's own "Three parts" list has four items (fixed
+     in this edit); Escape+Start in the same frame double-toggles the
+     popup to net zero (make the Engine's `||` an `else if`); holding A
+     auto-bunny-hops (document or edge-gate); the single-slot mesh
+     upload cache ping-pongs on alternating mesh types (fine for the
+     current levels — note it if the scene ever grows).
+
 - **Visual-bug fix: floor-aware camera clamp + back-face culling + far
-  plane.** Design settled, no code written. Three parts:
+  plane.** Design settled, no code written. Four parts:
   1. **Floor-aware pitch clamp** in `Camera::clamp_parameters()`: keep
      the eye (`target.y - sin(pitch)*distance`) at least ~0.1 above the
      floor. Gotcha (verified numerically): the feasible-pitch set can be
