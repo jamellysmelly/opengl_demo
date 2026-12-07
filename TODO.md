@@ -17,7 +17,8 @@ below are its open items.)
   (`cmake/deps.cmake` + `scripts/update_deps.py` + the `check-deps` CI
   job). New deps follow the same rule.
 - **Versioning:** bump the milestone version (tag + release) at each
-  phase boundary. v0.5.0 is the current tag (the game milestone).
+  phase boundary. v0.5.1 is the current tag (the gamepad + input-fix
+  milestone on top of the v0.5.0 game milestone).
 - **Regression rule:** any camera/render change is verified with a
   throwaway framebuffer-dump probe (link the demo's .cc.o files except
   main.cc.o against the built SDL3/glad/imgui libs; pattern in the
