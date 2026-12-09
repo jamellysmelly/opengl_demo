@@ -612,6 +612,18 @@ static void print_help() {
               << "failure (the reason is printed to stderr).\n";
 }
 
+// Ask hybrid-graphics Windows laptops (NVIDIA Optimus, AMD PowerXpress) to
+// run the demo on the discrete GPU. The drivers look for these exported
+// symbols in the executable; without them an OpenGL program defaults to the
+// integrated GPU, and the Windows "High performance" graphics setting does
+// not override that for OpenGL. The block compiles only on Windows.
+#ifdef _WIN32
+extern "C" {
+__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+
 int main(int argc, char **argv) {
     // One pass over the arguments. --version/-v and --help/-h exit before
     // touching SDL or GL (cheap, and they work even on a machine that cannot
