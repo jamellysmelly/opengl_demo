@@ -236,20 +236,22 @@ target_compile_definitions(demo PRIVATE
 # Copy the shader files next to the binary, so build/demo finds them (and a
 # future `cp demo other-machine` carries its shaders along). POST_BUILD keeps
 # this out of the compile steps; the shaders change rarely, so the copy is
-# cheap enough to run every build.
+# cheap enough to run every build. The destination is $<TARGET_FILE_DIR:demo>
+# rather than the build directory: multi-config generators (Visual Studio,
+# Xcode) put the binary in a per-config subdirectory such as build/Release/.
 add_custom_command(TARGET demo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_SOURCE_DIR}/shaders" "${CMAKE_BINARY_DIR}/shaders"
+            "${CMAKE_SOURCE_DIR}/shaders" "$<TARGET_FILE_DIR:demo>/shaders"
     COMMENT "Copying shaders/ next to the binary")
 
-# Same for the sound files (assets/sounds/ -> build/assets/sounds/), so the
-# binary run from the build tree finds them through candidate 1 as well.
+# Same for the sound files (assets/sounds/ -> <exe-dir>/assets/sounds/), so
+# the binary run from the build tree finds them through candidate 1 as well.
 add_custom_command(TARGET demo POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory
-            "${CMAKE_BINARY_DIR}/assets"
+            "$<TARGET_FILE_DIR:demo>/assets"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_SOURCE_DIR}/assets/sounds"
-            "${CMAKE_BINARY_DIR}/assets/sounds"
+            "$<TARGET_FILE_DIR:demo>/assets/sounds"
     COMMENT "Copying assets/sounds/ next to the binary")
 
 # Warnings for the demo. -Wall -Wextra are GCC/Clang flags; MSVC has its own

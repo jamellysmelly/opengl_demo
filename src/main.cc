@@ -347,7 +347,15 @@ static int run_selftest() {
                             std::istreambuf_iterator<char>());
         }
         {
+            // A write that silently fails would leave the real shader in
+            // place and turn this check into a false failure, so a file that
+            // cannot be opened is reported as the cause.
             std::ofstream out(broken, std::ios::binary | std::ios::trunc);
+            if (!out) {
+                std::cerr << "[selftest] hot-reload: cannot write "
+                          << broken.string() << "\n";
+                return 1;
+            }
             out << "this is not a shader\n";
         }
         demo->renderer.reload_shaders();
@@ -378,7 +386,13 @@ static int run_selftest() {
                                 std::istreambuf_iterator<char>());
         }
         {
+            // Same guard as the shader corruption above.
             std::ofstream out(corrupt, std::ios::binary | std::ios::trunc);
+            if (!out) {
+                std::cerr << "[selftest] hot-reload: cannot write "
+                          << corrupt.string() << "\n";
+                return 1;
+            }
             out << "not a wav";
         }
         demo->audio.reload_sounds();
