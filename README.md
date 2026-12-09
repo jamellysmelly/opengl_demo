@@ -41,14 +41,15 @@
 | Operating System | Architecture(s) | Status |
 | -----------      | -----------     | ----------- |
 | Linux (X11/Wayland) | x86_64       | Supported — built in CI across three Ubuntu releases; runtime self-tested on the author's hardware (Fedora 45 + Mesa, Debian 13 + NVIDIA) |
-| Windows          | x86_64          | Compile-only — built in CI, not tested as a target |
+| Windows          | x86_64          | Supported — built in CI and runtime-tested on real hardware (Windows 11, Intel iGPU + NVIDIA dGPU hybrid); builds with the MSVC and Ninja generators, and picks the discrete GPU automatically on hybrid-graphics laptops |
 | macOS            | arm64           | Compile-only — built in CI, not tested as a target |
 
 Linux is the primary platform: that's where the demo is used and where the
-self test is run (by the author, on real hardware). CI builds on all three
-operating systems but never runs the demo, because the headless CI runners
-cannot provide the GL context it requires. The Windows and macOS jobs are
-compile guards, not tested targets.
+self test is run (by the author, on real hardware). Windows is a full
+target: it builds in CI and runs (with the self test and gameplay checked)
+on the contributor's hardware. macOS is a compile guard — CI builds it but
+never runs the demo, because the headless CI runners cannot provide the GL
+context it requires.
 
 ## Controls
 Every action binds on keyboard **and** gamepad; either device alone drives
@@ -74,6 +75,9 @@ the game, and both together simply combine.
 * **`./build/demo --version`** (or `-v`) – print the version, build info, and the dependency versions it was compiled against.
 * **`./build/demo --selftest`** – run the smoke test (engine, shaders, GL state) and exit; catches regressions CI cannot (the headless runners have no GL context).
 * **`./build/demo --help`** (or `-h`) – print the usage text, including flag-processing order and exit codes.
+
+On Windows use `build\Release\demo.exe` (MSVC generator) or
+`build\demo.exe` (Ninja) in place of `./build/demo`.
 
 # This software is free and open source!
 * My free and open source projects can be found at

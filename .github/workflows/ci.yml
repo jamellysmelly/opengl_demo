@@ -62,8 +62,9 @@ jobs:
       - name: Build
         run: cmake --build build -j
 
-  # Windows and macOS are not tested targets (like the Linux job above, CI
-  # only builds them): guards so the MSVC/Clang code paths keep building.
+  # CI only builds Windows and macOS (like the Linux job above): guards so
+  # the MSVC/Clang code paths keep building. Windows is additionally a
+  # runtime-tested target on real hardware (see the README); macOS is not.
   compile-only:
     strategy:
       fail-fast: false
